@@ -2612,7 +2612,6 @@ window.DOOM8_API = {
     const code = codeMap[action];
     if (!code) return false;
     keys[code] = true;
-    if (action === 'fire') shoot();
     if (action === 'jump' && player && player.z === 0) { player.vz = 1.65; sfx.jump(); }
     setTimeout(() => { keys[code] = false; }, durationMs);
     return true;
