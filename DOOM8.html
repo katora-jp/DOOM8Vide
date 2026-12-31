@@ -1437,8 +1437,8 @@ function buildAchievements() {
   add('custom_export', 'CUSTOM', '📤', 'MAP SHARER', '自作マップを共有用にエクスポートする', () => customMaps.some(m => m.exported));
 
   // 特別実績
-  add('unlock_100', 'SPECIAL', '🗝', 'UNLOCK 100', '100ステージを解放する', () => progress.unlocked >= 100);
-  add('unlock_500', 'SPECIAL', '🔑', 'UNLOCK ALL 500', '全500ステージを解放する', () => progress.unlocked >= 500);
+  add('unlock_100', 'SPECIAL', '🗝', 'UNLOCK 100', '100ステージまで進む', () => (progress.scores[100] || 0) > 0 || Object.keys(progress.scores).some(k => Number(k) >= 100));
+  add('unlock_500', 'SPECIAL', '🔑', 'UNLOCK ALL 500', '500ステージをクリアする', () => (progress.scores[500] || 0) > 0);
   add('grand_master', 'SPECIAL', '👑', 'MINI DOOM GRAND MASTER', '通常＆AIの全難易度・全500ステージをPERFECT CLEAR', () =>
     DIFFS.every(d => allStagesOfDiff(d, (df, n) => hasNormalPerfect(df, n) && hasAiPerfect(df, n))));
 
@@ -1552,8 +1552,9 @@ function buildBadgeHTML(stageNum) {
 }
 
 function isStageUnlocked(num) {
+  if (num === 1) return true;
   if (num % 10 === 0) return true;
-  return num <= progress.unlocked;
+  return (progress.scores[num - 1] || 0) > 0;
 }
 
 function renderStageGrid() {
@@ -1739,7 +1740,6 @@ function endGame(victory) {
       progress.customClears[id] = cur;
     } else {
       if (!progress.scores[currentStageNum] || score > progress.scores[currentStageNum]) progress.scores[currentStageNum] = score;
-      if (currentStageNum >= progress.unlocked && progress.unlocked < TOTAL_STAGES) progress.unlocked = currentStageNum + 1;
 
       if (selectedMode === 'APPEND') {
         const cur = progress.aiCounts[appendBaseDiff][currentStageNum] || { clear: 0, perfect: 0 };
