@@ -2596,7 +2596,10 @@ window.DOOM8_API = {
     score: score,
     mapSize: MAP_SIZE,
     player: player ? { x: player.x, y: player.y, dir: player.dir, hp: player.hp, ammo: player.ammo, z: player.z } : null,
-    enemies: enemies ? enemies.filter(e => e.alive).map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, speed: e.speed })) : [],
+    enemies: enemies ? enemies.filter(e => e.alive).map(e => ({
+      x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, speed: e.speed,
+      visible: player ? hasLineOfSight(player.x, player.y, e.x, e.y) : false
+    })) : [],
     pickups: pickups ? pickups.filter(p => !p.taken).map(p => ({ x: p.x, y: p.y, type: p.type, amount: p.amount })) : [],
     map: currentStage && currentStage.map ? currentStage.map : null,
     selectedMode: selectedMode,
