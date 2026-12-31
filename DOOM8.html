@@ -2588,6 +2588,45 @@ function closeMyMaps() { mymapsOverlay.classList.add('hidden'); }
 document.getElementById('my-maps-btn').addEventListener('click', openMyMaps);
 document.getElementById('mymaps-close-btn').addEventListener('click', closeMyMaps);
 
+// ========== AI API for external bot control ==========
+window.DOOM8_API = {
+  getState: () => ({
+    mode: mode,
+    currentStageNum: currentStageNum,
+    score: score,
+    mapSize: MAP_SIZE,
+    player: player ? { x: player.x, y: player.y, dir: player.dir, hp: player.hp, ammo: player.ammo, z: player.z } : null,
+    enemies: enemies ? enemies.filter(e => e.alive).map(e => ({ x: e.x, y: e.y, hp: e.hp, maxHp: e.maxHp, speed: e.speed })) : [],
+    pickups: pickups ? pickups.filter(p => !p.taken).map(p => ({ x: p.x, y: p.y, type: p.type, amount: p.amount })) : [],
+    map: currentStage && currentStage.map ? currentStage.map : null,
+    selectedMode: selectedMode,
+  }),
+  command: (action, durationMs = 100) => {
+    if (mode !== 'playing') return false;
+    const codeMap = {
+      forward: keybinds.forward, backward: keybinds.backward,
+      left: keybinds.left, right: keybinds.right,
+      turnLeft: keybinds.turnLeft, turnRight: keybinds.turnRight,
+      fire: keybinds.fire, jump: keybinds.jump,
+    };
+    const code = codeMap[action];
+    if (!code) return false;
+    keys[code] = true;
+    if (action === 'fire') shoot();
+    if (action === 'jump' && player && player.z === 0) { player.vz = 1.65; sfx.jump(); }
+    setTimeout(() => { keys[code] = false; }, durationMs);
+    return true;
+  },
+  releaseAll: () => { keys = {}; },
+  startStage: (num, diffMode = 'EASY') => {
+    selectedMode = diffMode;
+    currentStageNum = Math.max(1, Math.min(TOTAL_STAGES, num));
+    startStage(currentStageNum);
+    return true;
+  },
+  getKeybinds: () => ({ ...keybinds }),
+};
+
 // ========== 初期化 ==========
 renderControlsHelp();
 updateAppendUI();
