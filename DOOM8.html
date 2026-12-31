@@ -1,0 +1,2599 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>MINI DOOM PRO // AI EDITION</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0a0a0c;
+    color: #eee;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 12px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    user-select: none;
+  }
+  #game-wrap {
+    position: relative;
+    width: 820px;
+    max-width: 96vw;
+    border: 3px solid #444;
+    box-shadow: 0 0 30px rgba(255, 40, 0, 0.25);
+    background: #000;
+  }
+  canvas { display: block; width: 100%; height: auto; background: #000; }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a1a1f;
+    border-top: 3px solid #555;
+    padding: 9px 14px;
+    font-size: 14px;
+    font-weight: bold;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stat { color: #ffae42; }
+  .stat span { color: #fff; font-size: 18px; }
+  .hp span { color: #ff4b4b; }
+  .diff-badge { color: #38bdf8; }
+  .diff-badge.append { color: #e879f9; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0, 0, 0, 0.92);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-y: auto;
+    gap: 8px;
+    text-align: center;
+    padding: 14px;
+  }
+  .overlay.hidden { display: none; pointer-events: none; }
+  .overlay h1 {
+    font-size: 36px;
+    color: #ff3b1f;
+    text-shadow: 0 0 15px #ff3b1f;
+    letter-spacing: 3px;
+  }
+  #modal-title.perfect-title {
+    font-size: 46px;
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #ff5e5e, #ffd54f, #6bff8b, #4fc3f7, #d08bff, #ff5e5e);
+    background-size: 250% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    text-shadow: 0 0 22px rgba(255, 255, 255, 0.35);
+    animation: rainbowShift 2.4s linear infinite;
+  }
+  @keyframes rainbowShift {
+    to { background-position: 250% center; }
+  }
+  @media (max-width: 600px) {
+    .overlay h1 { font-size: 25px; letter-spacing: 1px; }
+    #modal-title.perfect-title { font-size: 28px; }
+    #hud { font-size: 11px; padding: 6px; gap: 5px; }
+    .stat span { font-size: 14px; }
+    .controls { font-size: 10px; padding: 0 6px; }
+  }
+  .overlay p { font-size: 13px; color: #ccc; line-height: 1.4; }
+  .bar { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; }
+  .chip-btn {
+    background: #222;
+    color: #ddd;
+    border: 2px solid #555;
+    padding: 5px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .chip-btn.append { border-color: #c026d3; color: #f5d0fe; }
+  .chip-btn.selected {
+    border-color: #ffea00;
+    background: #3d2222;
+    box-shadow: 0 0 10px rgba(255, 234, 0, 0.65);
+  }
+  #ach-open-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 65;
+    background: linear-gradient(180deg, #3c2f1f, #221910);
+    color: #f6e0b5;
+    border: 1.5px solid #c9a25e;
+    border-radius: 5px;
+    padding: 5px 11px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+  }
+  #ach-open-btn:hover { background: linear-gradient(180deg, #524028, #2e2215); border-color: #ffe29a; }
+
+  #append-panel {
+    display: none;
+    background: #1a0f24;
+    border: 1px solid #a21caf;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #f0abfc;
+    max-width: 660px;
+    width: 100%;
+  }
+  .append-tool-btn {
+    background: #3b0764;
+    color: #f5d0fe;
+    border: 1px solid #c084fc;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  .append-tool-btn:hover { background: #581c87; }
+  #reset-append-btn {
+    background: #701a75;
+    color: #fff;
+    border: 1px solid #e879f9;
+    padding: 4px 12px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  #reset-append-btn:hover { background: #86198f; }
+
+  #stage-grid-wrap { width: 100%; max-width: 660px; }
+  #stage-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+    width: 100%;
+  }
+  .stage-btn {
+    background: #222;
+    color: #fff;
+    border: 2px solid #555;
+    padding: 4px 2px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-height: 36px;
+  }
+  .stage-btn.locked { background: #141416; color: #555; border-color: #333; }
+  .stage-btn.selected {
+    border-color: #ffea00;
+    background: #3d2222;
+    box-shadow: 0 0 12px rgba(255, 234, 0, 0.65);
+  }
+  .stage-btn.milestone { border-color: #c026d3; }
+  .stage-btn .hs { display: block; font-size: 8px; color: #ffae42; }
+  #stage-page-bar {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  #stage-page-info { font-size: 11px; color: #aaa; min-width: 100px; text-align: center; }
+
+  .badge-slot {
+    width: 100%;
+    min-height: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .chuni-frame {
+    display: inline-block;
+    width: 92%;
+    padding: 1px 4px;
+    font-size: 8.5px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    line-height: 1.2;
+    text-align: center;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+    opacity: 0.88;
+  }
+  .chuni-frame.gold {
+    color: #ffe8a3;
+    background: linear-gradient(180deg, rgba(120, 88, 22, 0.55), rgba(45, 32, 8, 0.82));
+    border: 1px solid #d4a644;
+    box-shadow: inset 0 0 4px rgba(255, 220, 120, 0.35);
+  }
+  .chuni-frame.rainbow {
+    color: #fff;
+    background: linear-gradient(120deg, rgba(255,95,95,0.42), rgba(255,213,79,0.42), rgba(107,255,139,0.42), rgba(79,195,247,0.42), rgba(208,139,255,0.42));
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
+    box-shadow: inset 0 0 5px rgba(255, 255, 255, 0.25);
+  }
+  .ai-counts {
+    font-size: 8.5px;
+    line-height: 1.25;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  .txt-gold { color: #f5c84c; font-weight: bold; }
+  .txt-rainbow {
+    font-weight: bold;
+    background: linear-gradient(90deg, #ff7676, #ffe066, #72ff96, #66d9ff, #d69eff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .action-btn {
+    position: relative;
+    z-index: 60;
+    background: #c92a2a;
+    color: #fff;
+    border: 2px solid #ff6b6b;
+    padding: 9px 22px;
+    font-size: 16px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .action-btn.selected {
+    border-color: #ffea00;
+    box-shadow: 0 0 14px rgba(255, 234, 0, 0.75);
+    background: #e03131;
+  }
+  .controls {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #999;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .controls kbd {
+    background: #222;
+    border: 1px solid #555;
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: #eee;
+  }
+  #touch-controls {
+    display: none;
+    width: min(820px, 96vw);
+    margin-top: 10px;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    touch-action: none;
+  }
+  .touch-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 54px);
+    grid-template-rows: repeat(3, 48px);
+    gap: 5px;
+  }
+  .touch-btn {
+    background: #25252b;
+    color: #fff;
+    border: 2px solid #777;
+    border-radius: 12px;
+    font: bold 20px 'Courier New', monospace;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .touch-btn:active { background: #7f1d1d; border-color: #ff6b6b; }
+  #touch-fire { width: 82px; height: 82px; background: #9f2222; border-color: #ff6b6b; font-size: 17px; }
+  #touch-jump { width: 62px; height: 62px; font-size: 15px; }
+  #settings-overlay { z-index: 70; background: #000; }
+  .set-row {
+    display: grid; grid-template-columns: 150px 1fr 56px; gap: 8px; align-items: center;
+    width: 100%; max-width: 480px; font-size: 12px; text-align: left;
+  }
+  .set-row input { width: 100%; accent-color: #ff6b6b; }
+  .set-row output { color: #ffae42; text-align: right; }
+  .set-box { border: 1px solid #555; border-radius: 6px; padding: 10px; width: 100%; max-width: 480px; }
+  .keybind-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 6px; margin-top: 6px;
+  }
+  .keybind-btn {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1c1c22; color: #eee; border: 1px solid #666; border-radius: 4px;
+    padding: 5px 8px; font-family: inherit; font-size: 11px; cursor: pointer;
+  }
+  .keybind-btn.listening { border-color: #ffea00; background: #3b2d00; color: #ffea00; }
+  .hud-btn { padding: 3px 9px; }
+
+  #achievements-overlay {
+    z-index: 80;
+    background: linear-gradient(180deg, rgba(24, 19, 16, 0.98), rgba(14, 11, 10, 0.99));
+    border: 2px solid #8c6d3f;
+    padding: 16px;
+  }
+  .ach-header {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid #8c6d3f;
+    padding-bottom: 8px;
+  }
+  .ach-header h1 {
+    font-size: 24px;
+    color: #f6e0b5;
+    text-shadow: none;
+    letter-spacing: 2px;
+  }
+  .ach-progress-wrap {
+    width: 100%;
+    max-width: 720px;
+    background: #1f1914;
+    border: 1px solid #6b5330;
+    border-radius: 6px;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: #e8cfa0;
+  }
+  .ach-bar-bg {
+    flex: 1;
+    height: 10px;
+    background: #0e0b09;
+    border-radius: 5px;
+    overflow: hidden;
+    border: 1px solid #4a3a22;
+  }
+  .ach-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #b88a3e, #ffe08a);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+  .ach-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 720px;
+  }
+  .ach-tab {
+    background: #282019;
+    color: #bfa984;
+    border: 1px solid #6b5330;
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .ach-tab.active {
+    background: linear-gradient(180deg, #75582b, #4a3619);
+    color: #fff3d1;
+    border-color: #f5d07a;
+  }
+  #ach-list {
+    width: 100%;
+    max-width: 720px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    text-align: left;
+  }
+  @media (max-width: 600px) {
+    #ach-list { grid-template-columns: 1fr; }
+  }
+  .ach-card {
+    background: linear-gradient(135deg, #241d17, #17120e);
+    border: 1px solid #4e3f2d;
+    border-radius: 6px;
+    padding: 9px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    opacity: 0.72;
+  }
+  .ach-card.unlocked {
+    border-color: #d6ad5c;
+    background: linear-gradient(135deg, #362919, #1f1710);
+    box-shadow: inset 0 0 10px rgba(245, 208, 122, 0.14);
+    opacity: 1;
+  }
+  .ach-medal {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #14100d;
+    border: 2px solid #594a36;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .ach-card.unlocked .ach-medal {
+    border-color: #ffd773;
+    background: radial-gradient(circle at 30% 30%, #6b4e1e, #241807);
+    box-shadow: 0 0 8px rgba(255, 215, 115, 0.4);
+  }
+  .ach-info { flex: 1; min-width: 0; }
+  .ach-title { font-size: 12px; font-weight: bold; color: #f6e0b5; }
+  .ach-card:not(.unlocked) .ach-title { color: #9c8f7a; }
+  .ach-desc { font-size: 10.5px; color: #b8a68a; margin-top: 2px; line-height: 1.3; }
+  .ach-stamp {
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid #6b5330;
+    color: #8f7f67;
+    flex-shrink: 0;
+  }
+  .ach-card.unlocked .ach-stamp {
+    border-color: #ffd773;
+    color: #ffd773;
+    background: rgba(120, 88, 22, 0.35);
+  }
+
+  #editor-overlay { z-index: 75; background: #0a0a14; }
+  #editor-canvas-wrap {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+  }
+  #editor-canvas {
+    border: 2px solid #555;
+    background: #111;
+    cursor: crosshair;
+    image-rendering: pixelated;
+  }
+  #editor-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 200px;
+    max-width: 280px;
+  }
+  .editor-tool-btn {
+    background: #1a1a2e;
+    color: #ccc;
+    border: 1px solid #556;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    text-align: left;
+  }
+  .editor-tool-btn.active {
+    border-color: #ffea00;
+    background: #2a2a1a;
+    color: #ffea00;
+  }
+  .editor-tool-btn:hover { background: #2a2a3e; }
+  #editor-msg { font-size: 11px; color: #ffae42; min-height: 16px; }
+  .editor-input {
+    background: #1a1a2e;
+    color: #eee;
+    border: 1px solid #556;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    border-radius: 4px;
+    width: 100%;
+  }
+
+  #ai-learn-log {
+    background: #0f0a1a;
+    border: 1px solid #6b21a8;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 10px;
+    color: #d8b4fe;
+    max-width: 660px;
+    width: 100%;
+    max-height: 80px;
+    overflow-y: auto;
+    text-align: left;
+    display: none;
+  }
+  #ai-learn-log .log-line { margin: 2px 0; }
+  #ai-learn-log .log-new { color: #f0abfc; font-weight: bold; }
+
+  @media (pointer: coarse), (max-width: 800px) {
+    #touch-controls { display: flex; }
+    .controls { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrap">
+  <canvas id="screen" width="820" height="450"></canvas>
+  <button id="ach-open-btn" type="button">🏆 実績</button>
+
+  <div id="hud">
+    <div class="stat">MODE: <span id="hud-diff" class="diff-badge">EASY</span></div>
+    <div class="stat">STG: <span id="hud-stage">1</span></div>
+    <div class="stat hp">HP: <span id="hud-hp">100</span></div>
+    <div class="stat">AMMO: <span id="hud-ammo">30</span></div>
+    <div class="stat">ENEMIES: <span id="hud-enemies">0</span></div>
+    <div class="stat">SCORE: <span id="hud-score">0</span></div>
+    <button id="hud-settings-btn" type="button" class="chip-btn hud-btn">⚙ 設定</button>
+  </div>
+
+  <div id="title-overlay" class="overlay">
+    <h1>MINI DOOM PRO</h1>
+    <p>モードとステージを選んで <strong>Enter / Space</strong> またはクリックで開始</p>
+
+    <div class="bar" id="mode-bar">
+      <button type="button" class="chip-btn selected" data-mode="EASY">EASY</button>
+      <button type="button" class="chip-btn" data-mode="NORMAL">NORMAL</button>
+      <button type="button" class="chip-btn" data-mode="HARD">HARD</button>
+      <button type="button" class="chip-btn append" data-mode="APPEND">🧠 AI LEARN</button>
+    </div>
+
+    <div class="bar" id="append-base-bar" style="display:none;">
+      <span style="font-size:12px;color:#f0abfc;align-self:center;">ベース難易度:</span>
+      <button type="button" class="chip-btn" data-base="EASY">EASY</button>
+      <button type="button" class="chip-btn selected" data-base="NORMAL">NORMAL</button>
+      <button type="button" class="chip-btn" data-base="HARD">HARD</button>
+    </div>
+
+    <div id="append-panel">
+      <div id="append-stats">AI学習データ読込中...</div>
+      <div id="ai-learn-log"></div>
+      <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+        <button id="export-append-btn" type="button" class="append-tool-btn">JSON書き出し</button>
+        <button id="import-append-btn" type="button" class="append-tool-btn">JSON読み込み</button>
+        <button id="reset-append-btn" type="button">AI学習データを初期化</button>
+        <input id="import-append-file" type="file" accept=".json,application/json" style="display:none;">
+      </div>
+    </div>
+
+    <div class="bar" style="margin-top:4px;">
+      <button id="open-editor-btn" type="button" class="chip-btn" style="border-color:#0ea5e9;color:#7dd3fc;">✏ マップエディタ</button>
+      <button id="my-maps-btn" type="button" class="chip-btn" style="border-color:#0ea5e9;color:#7dd3fc;">📁 マイマップ</button>
+    </div>
+
+    <div id="stage-grid-wrap">
+      <div id="stage-grid"></div>
+      <div id="stage-page-bar">
+        <button id="stage-prev-btn" type="button" class="chip-btn">◀ 前</button>
+        <span id="stage-page-info">1-50 / 500</span>
+        <button id="stage-next-btn" type="button" class="chip-btn">次 ▶</button>
+        <span id="stage-jump-wrap" style="display:flex;gap:4px;align-items:center;">
+          <input id="stage-jump-input" type="number" min="1" max="500" placeholder="Stage" style="width:60px;background:#1a1a2e;color:#eee;border:1px solid #556;padding:2px 6px;font-family:inherit;font-size:11px;border-radius:3px;">
+          <button id="stage-jump-btn" type="button" class="chip-btn">Jump</button>
+        </span>
+      </div>
+    </div>
+
+    <div id="title-msg" style="color:#ffae42;font-size:12px;min-height:16px;"></div>
+    <button id="start-btn" class="action-btn selected" type="button">START STAGE 1 [EASY]</button>
+    <button id="title-settings-btn" type="button" class="chip-btn">⚙ 設定 / キー変更 / データ移行</button>
+  </div>
+
+  <div id="modal-overlay" class="overlay hidden">
+    <h1 id="modal-title">PAUSED</h1>
+    <p id="modal-msg"></p>
+    <div id="modal-btns" class="btn-row"></div>
+  </div>
+
+  <div id="settings-overlay" class="overlay hidden">
+    <h1>SETTINGS</h1>
+    <label class="set-row">振り向き速度（キー）<input type="range" data-setting="turnSpeed" min="0.4" max="2.5" step="0.1"><output></output></label>
+    <label class="set-row">スワイプ感度（タッチ）<input type="range" data-setting="swipeSens" min="0.4" max="2.5" step="0.1"><output></output></label>
+    <label class="set-row">マウス操作<select data-setting="mouseOn"><option value="0">OFF</option><option value="1">ON</option></select><output></output></label>
+    <label class="set-row">マウス感度<input type="range" data-setting="mouseSens" min="0.3" max="3" step="0.1"><output></output></label>
+    <label class="set-row">効果音の音量<input type="range" data-setting="volume" min="0" max="2" step="0.1"><output></output></label>
+    <label class="set-row">ミニマップの大きさ<input type="range" data-setting="minimapSize" min="96" max="192" step="16"><output></output></label>
+    <div class="set-box">
+      <p>操作キー変更（クリックして押したいキーを入力 / Escで中止）</p>
+      <div id="keybind-grid" class="keybind-grid"></div>
+      <div class="bar" style="margin-top:8px;">
+        <button id="keybind-reset-btn" type="button" class="chip-btn">キー初期値に戻す</button>
+      </div>
+    </div>
+    <button id="settings-default-btn" type="button" class="chip-btn">数値初期値に戻す</button>
+    <div class="set-box">
+      <p>データ移行（進行状況・クリア記録・AI学習データ・設定・キー）</p>
+      <div class="bar" style="margin-top:8px;">
+        <button id="export-all-btn" type="button" class="chip-btn">まとめて書き出し</button>
+        <button id="import-all-btn" type="button" class="chip-btn">まとめて読み込み</button>
+        <input id="import-all-file" type="file" accept=".json,application/json" style="display:none;">
+      </div>
+      <div id="settings-msg" style="color:#ffae42;font-size:12px;min-height:16px;margin-top:6px;"></div>
+    </div>
+    <button id="settings-close-btn" type="button" class="action-btn">閉じる</button>
+  </div>
+
+  <div id="achievements-overlay" class="overlay hidden">
+    <div class="ach-header">
+      <h1>🏆 実績</h1>
+      <button id="ach-close-btn" type="button" class="ach-tab active">閉じる</button>
+    </div>
+    <div class="ach-progress-wrap">
+      <span>達成率</span>
+      <div class="ach-bar-bg"><div id="ach-bar-fill" class="ach-bar-fill"></div></div>
+      <strong id="ach-count-text">0 / 0</strong>
+    </div>
+    <div class="ach-tabs" id="ach-tabs">
+      <button type="button" class="ach-tab active" data-cat="ALL">すべて</button>
+      <button type="button" class="ach-tab" data-cat="NORMAL">通常モード</button>
+      <button type="button" class="ach-tab" data-cat="AI">AIモード</button>
+      <button type="button" class="ach-tab" data-cat="CUSTOM">カスタムマップ</button>
+      <button type="button" class="ach-tab" data-cat="SPECIAL">特別・変なの</button>
+    </div>
+    <div id="ach-list"></div>
+  </div>
+
+  <div id="editor-overlay" class="overlay hidden">
+    <h1 style="font-size:24px;">🛠 MAP EDITOR</h1>
+    <div id="editor-canvas-wrap">
+      <canvas id="editor-canvas" width="480" height="480"></canvas>
+      <div id="editor-panel">
+        <p style="font-size:11px;color:#aaa;">ツール選択:</p>
+        <button class="editor-tool-btn active" data-tool="wall">🧱 壁を描く</button>
+        <button class="editor-tool-btn" data-tool="erase">⬜ 壁を消す</button>
+        <button class="editor-tool-btn" data-tool="spawn">▶ プレイヤー開始位置</button>
+        <button class="editor-tool-btn" data-tool="enemy">👹 敵を配置</button>
+        <button class="editor-tool-btn" data-tool="ammo">🔫 弾薬アイテム</button>
+        <button class="editor-tool-btn" data-tool="med">💊 回復アイテム</button>
+        <button class="editor-tool-btn" data-tool="clear">🗑 全消去</button>
+        <input id="editor-map-name" class="editor-input" placeholder="マップ名" maxlength="30">
+        <div class="bar" style="margin-top:4px;">
+          <button id="editor-save-btn" type="button" class="append-tool-btn">💾 保存</button>
+          <button id="editor-load-btn" type="button" class="append-tool-btn">📂 読込</button>
+          <button id="editor-export-btn" type="button" class="append-tool-btn">📤 共有用JSON</button>
+          <button id="editor-import-btn" type="button" class="append-tool-btn">📥 JSON読込</button>
+          <input id="editor-import-file" type="file" accept=".json,application/json" style="display:none;">
+        </div>
+        <button id="editor-play-btn" type="button" class="action-btn" style="font-size:13px;padding:6px 12px;">▶ このマップでプレイ</button>
+        <button id="editor-close-btn" type="button" class="chip-btn">閉じる</button>
+        <div id="editor-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mymaps-overlay" class="overlay hidden">
+    <h1 style="font-size:24px;">📁 MY MAPS</h1>
+    <div id="mymaps-list" style="width:100%;max-width:660px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:left;"></div>
+    <button id="mymaps-close-btn" type="button" class="chip-btn" style="margin-top:8px;">閉じる</button>
+  </div>
+</div>
+
+<div id="touch-controls" aria-label="タッチ操作">
+  <div class="touch-pad">
+    <span></span><button class="touch-btn" data-key="KeyW">▲</button><span></span>
+    <button class="touch-btn" data-key="KeyA">◀</button><button class="touch-btn" data-key="KeyS">▼</button><button class="touch-btn" data-key="KeyD">▶</button>
+    <span></span><button class="touch-btn" data-key="KeyQ">↶</button><button class="touch-btn" data-key="KeyE">↷</button>
+  </div>
+  <button id="touch-jump" class="touch-btn" data-key="KeyJ">JUMP</button>
+  <button id="touch-fire" class="touch-btn">FIRE</button>
+</div>
+
+<div id="controls-help" class="controls"></div>
+
+<script>
+'use strict';
+const canvas = document.getElementById('screen');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ========== 定数 ==========
+const MAP_SIZE = 16;
+const TOTAL_STAGES = 500;
+const STAGES_PER_PAGE = 50;
+const SAVE_KEY = 'mini_doom_pro_save_v7';
+const OLD_SAVE_KEYS = ['mini_doom_pro_save_v6', 'mini_doom_pro_save_v5'];
+const SETTINGS_KEY = 'mini_doom_pro_settings_v1';
+const KEYBINDS_KEY = 'mini_doom_pro_keybinds_v1';
+const AI_LEARN_KEY = 'mini_doom_ai_learn_v2';
+const OLD_AI_KEY = 'mini_doom_pro_append_tactics_v1';
+const CUSTOM_MAPS_KEY = 'mini_doom_custom_maps_v1';
+const DIFFS = ['EASY', 'NORMAL', 'HARD'];
+const WALL_PALETTES = { 1: [145, 48, 38], 2: [80, 92, 110], 3: [62, 112, 72], 4: [120, 80, 160] };
+
+// ========== 設定＆キーコンフィグ ==========
+const SETTING_RANGES = {
+  turnSpeed:   { min: 0.4, max: 2.5, def: 1 },
+  swipeSens:   { min: 0.4, max: 2.5, def: 1 },
+  mouseOn:     { min: 0,   max: 1,   def: 0 },
+  mouseSens:   { min: 0.3, max: 3,   def: 1 },
+  volume:      { min: 0,   max: 2,   def: 1 },
+  minimapSize: { min: 96,  max: 192, def: 128 },
+};
+const KEYBIND_LABELS = {
+  forward: '前進', backward: '後退', left: '左移動', right: '右移動',
+  turnLeft: '左回転', turnRight: '右回転', fire: '発射(連射)', jump: 'ジャンプ',
+  pause: 'ポーズ', mute: '消音',
+};
+const DEFAULT_KEYBINDS = {
+  forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD',
+  turnLeft: 'KeyQ', turnRight: 'KeyE', fire: 'Enter', jump: 'KeyJ',
+  pause: 'KeyP', mute: 'KeyM',
+};
+
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+}
+function sanitizeSettings(src) {
+  const out = {};
+  for (const [k, r] of Object.entries(SETTING_RANGES)) out[k] = clampNum(src?.[k] ?? r.def, r.min, r.max, r.def);
+  return out;
+}
+function loadSettings() {
+  try { return sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
+  catch (_) { return sanitizeSettings({}); }
+}
+function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {} }
+let settings = loadSettings();
+
+function sanitizeKeybinds(src) {
+  const out = { ...DEFAULT_KEYBINDS };
+  if (src && typeof src === 'object') {
+    for (const k of Object.keys(DEFAULT_KEYBINDS)) {
+      if (typeof src[k] === 'string' && src[k].trim()) out[k] = src[k];
+    }
+  }
+  return out;
+}
+function loadKeybinds() {
+  try { return sanitizeKeybinds(JSON.parse(localStorage.getItem(KEYBINDS_KEY) || '{}')); }
+  catch (_) { return { ...DEFAULT_KEYBINDS }; }
+}
+function saveKeybinds() { try { localStorage.setItem(KEYBINDS_KEY, JSON.stringify(keybinds)); } catch (_) {} }
+let keybinds = loadKeybinds();
+let listeningAction = null;
+
+function formatKeyCode(code) {
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code === 'ArrowUp') return '↑';
+  if (code === 'ArrowDown') return '↓';
+  if (code === 'ArrowLeft') return '←';
+  if (code === 'ArrowRight') return '→';
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return 'Shift';
+  if (code === 'NumpadEnter') return 'NumEnter';
+  return code;
+}
+function renderControlsHelp() {
+  const k = keybinds;
+  document.getElementById('controls-help').innerHTML =
+    `移動: <kbd>${formatKeyCode(k.forward)}</kbd><kbd>${formatKeyCode(k.left)}</kbd><kbd>${formatKeyCode(k.backward)}</kbd><kbd>${formatKeyCode(k.right)}</kbd> / ` +
+    `視点回転: <kbd>${formatKeyCode(k.turnLeft)}</kbd><kbd>${formatKeyCode(k.turnRight)}</kbd> / ` +
+    `発射: <kbd>${formatKeyCode(k.fire)}</kbd> / ` +
+    `ジャンプ: <kbd>${formatKeyCode(k.jump)}</kbd> / ` +
+    `ポーズ: <kbd>${formatKeyCode(k.pause)}</kbd> / ` +
+    `消音: <kbd>${formatKeyCode(k.mute)}</kbd>`;
+}
+
+// ========== サウンド ==========
+let audioCtx = null, muted = false;
+function playTone(freq, endFreq, dur, type = 'square', vol = 0.08) {
+  if (muted || settings.volume <= 0) return;
+  vol *= settings.volume;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch (_) {}
+}
+const sfx = {
+  shoot: () => playTone(220, 45, 0.13, 'sawtooth', 0.1),
+  hit: () => playTone(480, 180, 0.07, 'square', 0.07),
+  kill: () => playTone(320, 60, 0.24, 'sawtooth', 0.1),
+  hurt: () => playTone(150, 55, 0.2, 'sawtooth', 0.12),
+  pickup: () => playTone(520, 880, 0.12, 'triangle', 0.08),
+  jump: () => playTone(180, 340, 0.11, 'triangle', 0.07),
+  clear: () => { playTone(440, 440, 0.12); setTimeout(() => playTone(660, 660, 0.18), 110); },
+  perfect: () => { playTone(523, 523, 0.11); setTimeout(() => playTone(659, 659, 0.11), 100); setTimeout(() => playTone(784, 784, 0.22), 200); },
+  move: () => playTone(520, 520, 0.04, 'sine', 0.04),
+  learn: () => { playTone(600, 900, 0.08, 'sine', 0.05); setTimeout(() => playTone(900, 1200, 0.08, 'sine', 0.05), 80); },
+};
+
+// ========== 難易度プリセット ==========
+const DIFF_PRESETS = {
+  EASY:   { hpMult: 0.7,  speedMult: 0.75, dmg: 6,  cooldown: 1.4, ammoMult: 1.45 },
+  NORMAL: { hpMult: 1.0,  speedMult: 1.0,  dmg: 10, cooldown: 1.0, ammoMult: 1.0 },
+  HARD:   { hpMult: 1.4,  speedMult: 1.35, dmg: 16, cooldown: 0.7, ammoMult: 0.8 },
+};
+
+let selectedMode = 'EASY';
+let appendBaseDiff = 'NORMAL';
+
+// ========== 強化AI学習システム ==========
+function defaultAILearning() {
+  return {
+    sessions: 0, wins: 0,
+    flankWeight: 0.45, strafeBias: 0.0, preferredRange: 1.9, burstSync: 0.5,
+    playerLeftMoves: 0, playerRightMoves: 0,
+    aggressionLevel: 0.5, ambushTendency: 0.3, targetFocus: 0.5, dodgePredict: 0.3,
+    playerAggression: 0.5, playerCaution: 0.5, playerPreferredRange: 1.9,
+    learnLog: [], totalDamageDealt: 0, totalDamageTaken: 0,
+    perfectStreak: 0, lastLearnAt: 0,
+  };
+}
+
+function loadAILearning() {
+  try {
+    const raw = localStorage.getItem(AI_LEARN_KEY) || localStorage.getItem(OLD_AI_KEY);
+    if (!raw) return defaultAILearning();
+    const parsed = JSON.parse(raw);
+    const src = parsed.tactics && typeof parsed.tactics === 'object' ? parsed.tactics
+      : parsed.aiLearning && typeof parsed.aiLearning === 'object' ? parsed.aiLearning : parsed;
+    return sanitizeAILearning(src);
+  } catch (_) { return defaultAILearning(); }
+}
+
+function sanitizeAILearning(src) {
+  const base = defaultAILearning();
+  if (!src || typeof src !== 'object') return base;
+  const out = { ...base };
+  out.sessions = Math.floor(clampNum(src.sessions, 0, 9999999, base.sessions));
+  out.wins = Math.floor(clampNum(src.wins, 0, 9999999, base.wins));
+  out.flankWeight = clampNum(src.flankWeight, 0, 1, base.flankWeight);
+  out.strafeBias = clampNum(src.strafeBias, -1, 1, base.strafeBias);
+  out.preferredRange = clampNum(src.preferredRange, 1.1, 3.4, base.preferredRange);
+  out.burstSync = clampNum(src.burstSync, 0, 1, base.burstSync);
+  out.playerLeftMoves = Math.floor(clampNum(src.playerLeftMoves, 0, 999999999, base.playerLeftMoves));
+  out.playerRightMoves = Math.floor(clampNum(src.playerRightMoves, 0, 999999999, base.playerRightMoves));
+  out.aggressionLevel = clampNum(src.aggressionLevel, 0, 1, base.aggressionLevel);
+  out.ambushTendency = clampNum(src.ambushTendency, 0, 1, base.ambushTendency);
+  out.targetFocus = clampNum(src.targetFocus, 0, 1, base.targetFocus);
+  out.dodgePredict = clampNum(src.dodgePredict, 0, 1, base.dodgePredict);
+  out.playerAggression = clampNum(src.playerAggression, 0, 1, base.playerAggression);
+  out.playerCaution = clampNum(src.playerCaution, 0, 1, base.playerCaution);
+  out.playerPreferredRange = clampNum(src.playerPreferredRange, 1.1, 3.4, base.playerPreferredRange);
+  out.totalDamageDealt = Math.floor(clampNum(src.totalDamageDealt, 0, 999999999, base.totalDamageDealt));
+  out.totalDamageTaken = Math.floor(clampNum(src.totalDamageTaken, 0, 999999999, base.totalDamageTaken));
+  out.perfectStreak = Math.floor(clampNum(src.perfectStreak, 0, 99999, base.perfectStreak));
+  out.lastLearnAt = Math.floor(clampNum(src.lastLearnAt, 0, 9999999999999, base.lastLearnAt));
+  if (Array.isArray(src.learnLog)) out.learnLog = src.learnLog.slice(-50).map(l => String(l).slice(0, 200));
+  return out;
+}
+
+function saveAILearning(t) { try { localStorage.setItem(AI_LEARN_KEY, JSON.stringify(t)); } catch (_) {} }
+let aiLearn = loadAILearning();
+
+function addLearnLog(msg) {
+  const entry = `[${new Date().toLocaleTimeString('ja-JP')}] ${msg}`;
+  aiLearn.learnLog.push(entry);
+  if (aiLearn.learnLog.length > 50) aiLearn.learnLog.shift();
+  aiLearn.lastLearnAt = Date.now();
+  saveAILearning(aiLearn);
+  renderLearnLog();
+}
+
+function renderLearnLog() {
+  const el = document.getElementById('ai-learn-log');
+  if (!el) return;
+  if (selectedMode !== 'APPEND' || aiLearn.learnLog.length === 0) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.innerHTML = aiLearn.learnLog.slice(-8).map((l, i, arr) =>
+    `<div class="log-line${i === arr.length - 1 ? ' log-new' : ''}">${escapeHtml(l)}</div>`
+  ).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function describeLearnedBehavior() {
+  const tips = [];
+  if (aiLearn.flankWeight > 0.7) tips.push('側面からの包囲攻撃');
+  if (aiLearn.flankWeight < 0.3) tips.push('正面突撃重視');
+  if (aiLearn.aggressionLevel > 0.7) tips.push('積極攻撃');
+  if (aiLearn.aggressionLevel < 0.3) tips.push('距離取り戦法');
+  if (aiLearn.ambushTendency > 0.6) tips.push('奇襲を仕掛ける');
+  if (aiLearn.targetFocus > 0.7) tips.push('集中攻撃');
+  if (aiLearn.burstSync > 0.7) tips.push('攻撃タイミング同期');
+  if (aiLearn.preferredRange < 1.5) tips.push('至近距離戦');
+  if (aiLearn.preferredRange > 2.5) tips.push('中距離戦');
+  if (aiLearn.dodgePredict > 0.6) tips.push('回避行動予測');
+  if (aiLearn.playerAggression > 0.7) tips.push('プレイヤーの攻撃性を分析');
+  if (aiLearn.playerCaution > 0.7) tips.push('プレイヤーの慎重さを分析');
+  return tips;
+}
+
+function recordAIOutcome(victory, stats) {
+  if (selectedMode !== 'APPEND') return;
+  aiLearn.sessions++;
+  if (victory) aiLearn.wins++;
+
+  const totalStrafe = aiLearn.playerLeftMoves + aiLearn.playerRightMoves;
+  if (totalStrafe > 0) {
+    const bias = (aiLearn.playerRightMoves - aiLearn.playerLeftMoves) / totalStrafe;
+    aiLearn.strafeBias = Math.max(-1, Math.min(1, aiLearn.strafeBias * 0.6 + bias * 0.4));
+  }
+
+  if (stats) {
+    aiLearn.totalDamageDealt += stats.damageDealt || 0;
+    aiLearn.totalDamageTaken += stats.damages || 0;
+    const aggressionSample = stats.damages < 3 ? 0.8 : stats.damages > 10 ? 0.2 : 0.5;
+    aiLearn.playerAggression = aiLearn.playerAggression * 0.7 + aggressionSample * 0.3;
+    const cautionSample = stats.avgDistance > 2.5 ? 0.8 : stats.avgDistance < 1.5 ? 0.2 : 0.5;
+    aiLearn.playerCaution = aiLearn.playerCaution * 0.7 + cautionSample * 0.3;
+    aiLearn.playerPreferredRange = aiLearn.playerPreferredRange * 0.8 + (stats.avgDistance || 1.9) * 0.2;
+  }
+
+  if (victory) {
+    aiLearn.flankWeight = Math.min(0.95, aiLearn.flankWeight + 0.04);
+    aiLearn.burstSync = Math.min(1.0, aiLearn.burstSync + 0.05);
+    aiLearn.aggressionLevel = Math.min(1.0, aiLearn.aggressionLevel + 0.03);
+    aiLearn.perfectStreak = stats && stats.damages === 0 ? aiLearn.perfectStreak + 1 : 0;
+    if (aiLearn.perfectStreak >= 3) {
+      aiLearn.dodgePredict = Math.min(1.0, aiLearn.dodgePredict + 0.1);
+      addLearnLog(`PERFECT ${aiLearn.perfectStreak}連勝！回避予測精度が向上`);
+    }
+  } else {
+    aiLearn.flankWeight = Math.max(0.2, Math.min(0.9, aiLearn.flankWeight + 0.08));
+    aiLearn.ambushTendency = Math.min(1.0, aiLearn.ambushTendency + 0.05);
+    aiLearn.perfectStreak = 0;
+  }
+
+  if (aiLearn.sessions > 0 && aiLearn.sessions % 5 === 0) {
+    const tips = describeLearnedBehavior();
+    if (tips.length > 0) {
+      addLearnLog(`学習進捗(${aiLearn.sessions}戦): ${tips.slice(0, 2).join('、')}`);
+      sfx.learn();
+    }
+  }
+
+  aiLearn.preferredRange = stats && stats.damages < 3 ? 1.45 : 2.35;
+  saveAILearning(aiLearn);
+  updateAppendUI();
+}
+
+function updateAppendUI() {
+  const isAppend = selectedMode === 'APPEND';
+  document.getElementById('append-base-bar').style.display = isAppend ? 'flex' : 'none';
+  document.getElementById('append-panel').style.display = isAppend ? 'block' : 'none';
+  const winRate = aiLearn.sessions > 0 ? Math.round((aiLearn.wins / aiLearn.sessions) * 100) : 0;
+  const dirLabel = aiLearn.strafeBias > 0.15 ? '右先回り' : aiLearn.strafeBias < -0.15 ? '左先回り' : '交互';
+  const tips = describeLearnedBehavior();
+  const tipText = tips.length > 0 ? ` | 学習済: ${tips.slice(0, 2).join('、')}` : '';
+  document.getElementById('append-stats').textContent =
+    `AI学習 (${appendBaseDiff}ベース): ${aiLearn.sessions}戦 勝率${winRate}% | ` +
+    `側面${Math.round(aiLearn.flankWeight * 100)}% | 回避:${dirLabel} | 攻撃性${Math.round(aiLearn.aggressionLevel * 100)}%` +
+    tipText;
+  renderLearnLog();
+}
+
+document.getElementById('reset-append-btn').addEventListener('click', () => {
+  if (!confirm('AIが学習したデータを完全に初期化しますか？')) return;
+  localStorage.removeItem(AI_LEARN_KEY);
+  localStorage.removeItem(OLD_AI_KEY);
+  aiLearn = defaultAILearning();
+  updateAppendUI(); showTitleMsg('AI学習データを初期化しました'); sfx.move();
+  trackAchievement('reset_ai');
+});
+
+document.getElementById('export-append-btn').addEventListener('click', () => {
+  const payload = { app: 'MINI_DOOM_PRO', version: 2, exportedAt: new Date().toISOString(), aiLearning: aiLearn };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `mini_doom_ai_learn_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  showTitleMsg('AI学習データをJSONで書き出しました'); sfx.move();
+});
+
+const importFileInput = document.getElementById('import-append-file');
+document.getElementById('import-append-btn').addEventListener('click', () => { importFileInput.value = ''; importFileInput.click(); });
+importFileInput.addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      const src = parsed.aiLearning && typeof parsed.aiLearning === 'object' ? parsed.aiLearning
+        : parsed.tactics && typeof parsed.tactics === 'object' ? parsed.tactics : parsed;
+      aiLearn = sanitizeAILearning(src);
+      saveAILearning(aiLearn); updateAppendUI();
+      showTitleMsg(`AI学習データを読み込みました（${aiLearn.sessions}戦）`); sfx.pickup();
+    } catch (_) { showTitleMsg('読み込み失敗：正しいJSONファイルではありません'); sfx.hurt(); }
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+// ========== プロシージャルステージ生成（500ステージ） ==========
+function makeStageMap(seed) {
+  const m = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+  const wallType = (seed % 4) + 1;
+  for (let i = 0; i < MAP_SIZE; i++) {
+    m[0][i] = m[MAP_SIZE - 1][i] = wallType;
+    m[i][0] = m[i][MAP_SIZE - 1] = wallType;
+  }
+  const patterns = [
+    [[3,3],[3,4],[6,2],[6,3],[10,4],[11,4],[4,8],[5,8],[9,9],[9,10],[12,7],[12,8],[3,12],[7,12]],
+    [[2,4],[3,4],[4,4],[7,2],[7,3],[7,4],[11,3],[11,4],[4,8],[8,7],[8,8],[12,8],[12,9],[5,12],[6,12],[10,12]],
+    [[3,2],[3,3],[3,6],[6,6],[7,6],[10,2],[10,3],[10,6],[2,10],[3,10],[6,10],[10,10],[12,10],[7,13],[8,13]],
+    [[2,2],[2,3],[5,2],[5,3],[8,2],[8,3],[11,2],[11,3],[2,6],[5,6],[8,6],[11,6],[2,10],[5,10],[8,10],[11,10],[2,13],[5,13],[8,13],[11,13]],
+    [[4,4],[4,5],[4,10],[4,11],[11,4],[11,5],[11,10],[11,11],[7,7],[8,7],[7,8],[8,8]],
+  ];
+  const pattern = patterns[seed % patterns.length];
+  pattern.forEach(([x, y], idx) => { m[y][x] = ((seed + idx) % 4) + 1; });
+  m[1][1] = m[1][2] = m[2][1] = m[2][2] = 0;
+  return m;
+}
+
+function isBlockedForActor(x, y, mapData, radius = 0.34) {
+  const offs = [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],[radius,radius],[-radius,radius],[radius,-radius],[-radius,-radius]];
+  for (const [ox, oy] of offs) {
+    const mx = Math.floor(x + ox), my = Math.floor(y + oy);
+    if (my < 0 || my >= MAP_SIZE || mx < 0 || mx >= MAP_SIZE || mapData[my][mx] !== 0) return true;
+  }
+  return false;
+}
+
+function findNearestOpenTile(x, y, mapData) {
+  const sx = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(x)));
+  const sy = Math.max(0, Math.min(MAP_SIZE - 1, Math.floor(y)));
+  const visited = new Set([`${sx},${sy}`]), q = [[sx, sy]];
+  const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+  while (q.length) {
+    const [cx, cy] = q.shift();
+    if (mapData[cy][cx] === 0 && !isBlockedForActor(cx + 0.5, cy + 0.5, mapData, 0.3)) return { x: cx + 0.5, y: cy + 0.5 };
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy, k = `${nx},${ny}`;
+      if (nx >= 0 && nx < MAP_SIZE && ny >= 0 && ny < MAP_SIZE && !visited.has(k)) { visited.add(k); q.push([nx, ny]); }
+    }
+  }
+  return { x: 1.5, y: 1.5 };
+}
+
+function getStageName(num) {
+  const prefixes = ['TRAINING', 'BUNKER', 'SEWERS', 'ARMORY', 'LABYRINTH', 'FOUNDRY', 'CITADEL', 'CATACOMB', 'HELLGATE', 'ABYSS'];
+  const suffixes = ['', ' II', ' III', ' IV', ' V', ' PRIME', ' OMEGA', ' NEXUS', ' ZENITH', ' APEX'];
+  const tier = Math.floor((num - 1) / 50);
+  const base = prefixes[(num - 1) % prefixes.length];
+  const suffix = suffixes[tier % suffixes.length];
+  return base + suffix;
+}
+
+function getStageScaling(num) {
+  const t = (num - 1) / (TOTAL_STAGES - 1);
+  return {
+    enemyCount: Math.min(20, 3 + Math.floor(num * 0.035)),
+    hpMult: 1 + t * 2.5,
+    speedMult: 1 + t * 0.8,
+    dmgMult: 1 + t * 1.5,
+    ammoBonus: Math.floor(num * 0.5),
+  };
+}
+
+const stageCache = new Map();
+function getStage(num) {
+  if (stageCache.has(num)) return stageCache.get(num);
+  const seed = num - 1;
+  const map = makeStageMap(seed);
+  const scaling = getStageScaling(num);
+  const count = scaling.enemyCount;
+  const baseHp = 2 + Math.floor(num / 50);
+  const enemies = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2 + seed;
+    const dist = 4 + (i % 4) * 2;
+    let ex = 8 + Math.cos(angle) * dist;
+    let ey = 8 + Math.sin(angle) * dist;
+    ex = Math.max(1.5, Math.min(MAP_SIZE - 1.5, ex));
+    ey = Math.max(1.5, Math.min(MAP_SIZE - 1.5, ey));
+    const hp = Math.max(1, Math.round(baseHp * scaling.hpMult));
+    return {
+      x: ex, y: ey, hp, maxHp: hp,
+      speed: (1.0 + num * 0.004) * scaling.speedMult,
+      size: 0.68 + (i % 3) * 0.08,
+      flankDir: i % 2 === 0 ? 1 : -1,
+    };
+  });
+  const pickups = [
+    { x: 5.5, y: 2.5, type: 'ammo', amount: 12 + scaling.ammoBonus, taken: false },
+    { x: 11.5, y: 6.5, type: 'med', amount: 30, taken: false },
+    { x: 6.5, y: 13.5, type: 'ammo', amount: 14 + scaling.ammoBonus, taken: false },
+    { x: 13.5, y: 13.5, type: 'med', amount: 20, taken: false },
+  ];
+  const stage = {
+    num, name: getStageName(num), map,
+    playerSpawn: { x: 1.5, y: 1.5 },
+    ammo: 28 + num * 2 + scaling.ammoBonus,
+    enemies, pickups,
+    isMilestone: num % 10 === 0,
+    scaling,
+  };
+  if (isBlockedForActor(stage.playerSpawn.x, stage.playerSpawn.y, map, 0.3)) {
+    stage.playerSpawn = findNearestOpenTile(stage.playerSpawn.x, stage.playerSpawn.y, map);
+  }
+  stage.enemies.forEach(e => {
+    if (isBlockedForActor(e.x, e.y, map, 0.32)) {
+      const p = findNearestOpenTile(e.x, e.y, map);
+      e.x = p.x; e.y = p.y;
+    }
+    const d = Math.hypot(e.x - stage.playerSpawn.x, e.y - stage.playerSpawn.y);
+    if (d < 2.0) {
+      const p = findNearestOpenTile(e.x + 3, e.y + 3, map);
+      e.x = p.x; e.y = p.y;
+    }
+  });
+  stage.pickups.forEach(pk => {
+    if (isBlockedForActor(pk.x, pk.y, map, 0.25)) {
+      const p = findNearestOpenTile(pk.x, pk.y, map);
+      pk.x = p.x; pk.y = p.y;
+    }
+  });
+  stageCache.set(num, stage);
+  return stage;
+}
+
+// ========== カスタムマップシステム ==========
+let customMaps = [];
+function loadCustomMaps() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_MAPS_KEY);
+    customMaps = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(customMaps)) customMaps = [];
+  } catch (_) { customMaps = []; }
+}
+function saveCustomMaps() {
+  try { localStorage.setItem(CUSTOM_MAPS_KEY, JSON.stringify(customMaps)); } catch (_) {}
+}
+loadCustomMaps();
+
+function sanitizeCustomMap(src) {
+  if (!src || typeof src !== 'object') return null;
+  const map = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+  if (Array.isArray(src.map)) {
+    for (let y = 0; y < MAP_SIZE && y < src.map.length; y++) {
+      for (let x = 0; x < MAP_SIZE && x < (src.map[y]?.length || 0); x++) {
+        const v = src.map[y][x];
+        map[y][x] = (v === 1 || v === 2 || v === 3 || v === 4) ? v : 0;
+      }
+    }
+  }
+  for (let i = 0; i < MAP_SIZE; i++) {
+    if (map[0][i] === 0) map[0][i] = 1;
+    if (map[MAP_SIZE-1][i] === 0) map[MAP_SIZE-1][i] = 1;
+    if (map[i][0] === 0) map[i][0] = 1;
+    if (map[i][MAP_SIZE-1] === 0) map[i][MAP_SIZE-1] = 1;
+  }
+  return {
+    id: String(src.id || Date.now()),
+    name: String(src.name || 'CUSTOM MAP').slice(0, 30),
+    map,
+    playerSpawn: src.playerSpawn && typeof src.playerSpawn.x === 'number' ? {
+      x: clampNum(src.playerSpawn.x, 1, MAP_SIZE - 1, 1.5),
+      y: clampNum(src.playerSpawn.y, 1, MAP_SIZE - 1, 1.5),
+    } : { x: 1.5, y: 1.5 },
+    enemies: Array.isArray(src.enemies) ? src.enemies.slice(0, 30).map(e => ({
+      x: clampNum(e.x, 1, MAP_SIZE - 1, 8.5),
+      y: clampNum(e.y, 1, MAP_SIZE - 1, 8.5),
+      hp: Math.floor(clampNum(e.hp, 1, 99, 3)),
+      maxHp: Math.floor(clampNum(e.maxHp, 1, 99, 3)),
+      speed: clampNum(e.speed, 0.5, 3, 1.2),
+      size: clampNum(e.size, 0.5, 1.2, 0.7),
+      flankDir: e.flankDir === -1 ? -1 : 1,
+    })) : [],
+    pickups: Array.isArray(src.pickups) ? src.pickups.slice(0, 20).map(p => ({
+      x: clampNum(p.x, 1, MAP_SIZE - 1, 5.5),
+      y: clampNum(p.y, 1, MAP_SIZE - 1, 5.5),
+      type: p.type === 'med' ? 'med' : 'ammo',
+      amount: Math.floor(clampNum(p.amount, 1, 999, p.type === 'med' ? 30 : 12)),
+      taken: false,
+    })) : [],
+    ammo: Math.floor(clampNum(src.ammo, 10, 999, 50)),
+    createdAt: src.createdAt || Date.now(),
+    imported: Boolean(src.imported),
+    exported: Boolean(src.exported),
+  };
+}
+
+// ========== 進行状況＆クリア記録保存 ==========
+function defaultProgress() {
+  return {
+    unlocked: 1,
+    scores: {},
+    normalStatus: { EASY: {}, NORMAL: {}, HARD: {} },
+    aiCounts: { EASY: {}, NORMAL: {}, HARD: {} },
+    customClears: {},
+    stats: { totalKills: 0, totalDeaths: 0, totalShots: 0, totalPlaytime: 0 },
+  };
+}
+
+function sanitizeProgress(src) {
+  const out = defaultProgress();
+  if (!src || typeof src !== 'object') return out;
+  out.unlocked = Math.floor(clampNum(src.unlocked, 1, TOTAL_STAGES, 1));
+  for (let n = 1; n <= TOTAL_STAGES; n++) {
+    const v = Math.floor(clampNum(src.scores?.[n], 0, 99999999, 0));
+    if (v > 0) out.scores[n] = v;
+  }
+  for (const d of DIFFS) {
+    for (let n = 1; n <= TOTAL_STAGES; n++) {
+      const st = Math.floor(clampNum(src.normalStatus?.[d]?.[n], 0, 2, 0));
+      if (st > 0) out.normalStatus[d][n] = st;
+      const c = Math.floor(clampNum(src.aiCounts?.[d]?.[n]?.clear, 0, 999999, 0));
+      const p = Math.floor(clampNum(src.aiCounts?.[d]?.[n]?.perfect, 0, 999999, 0));
+      if (c > 0 || p > 0) out.aiCounts[d][n] = { clear: c, perfect: p };
+    }
+  }
+  if (src.customClears && typeof src.customClears === 'object') {
+    for (const [id, v] of Object.entries(src.customClears)) {
+      out.customClears[id] = {
+        clear: Math.floor(clampNum(v?.clear, 0, 999999, 0)),
+        perfect: Math.floor(clampNum(v?.perfect, 0, 999999, 0)),
+      };
+    }
+  }
+  if (src.stats && typeof src.stats === 'object') {
+    out.stats.totalKills = Math.floor(clampNum(src.stats.totalKills, 0, 999999999, 0));
+    out.stats.totalDeaths = Math.floor(clampNum(src.stats.totalDeaths, 0, 999999999, 0));
+    out.stats.totalShots = Math.floor(clampNum(src.stats.totalShots, 0, 999999999, 0));
+    out.stats.totalPlaytime = Math.floor(clampNum(src.stats.totalPlaytime, 0, 999999999, 0));
+  }
+  return out;
+}
+
+function loadSave() {
+  try {
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) {
+      for (const k of OLD_SAVE_KEYS) {
+        raw = localStorage.getItem(k);
+        if (raw) break;
+      }
+    }
+    return raw ? sanitizeProgress(JSON.parse(raw)) : defaultProgress();
+  } catch (_) { return defaultProgress(); }
+}
+function saveProgress(d) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (_) {} }
+let progress = loadSave();
+
+// 判定ヘルパー
+function hasNormalClear(diff, stageNum) {
+  return (progress.normalStatus[diff]?.[stageNum] || 0) >= 1;
+}
+function hasNormalPerfect(diff, stageNum) {
+  return (progress.normalStatus[diff]?.[stageNum] || 0) >= 2;
+}
+function hasAnyClear(stageNum) {
+  return DIFFS.some(d => hasNormalClear(d, stageNum)) ||
+    DIFFS.some(d => ((progress.aiCounts[d]?.[stageNum]?.clear || 0) > 0 || (progress.aiCounts[d]?.[stageNum]?.perfect || 0) > 0));
+}
+function hasAnyPerfect(stageNum) {
+  return DIFFS.some(d => hasNormalPerfect(d, stageNum)) ||
+    DIFFS.some(d => (progress.aiCounts[d]?.[stageNum]?.perfect || 0) > 0);
+}
+function getAiCount(diff, stageNum) {
+  return progress.aiCounts[diff]?.[stageNum] || { clear: 0, perfect: 0 };
+}
+function hasAiClear(diff, stageNum) {
+  const c = getAiCount(diff, stageNum);
+  return c.clear > 0 || c.perfect > 0;
+}
+function hasAiPerfect(diff, stageNum) {
+  return getAiCount(diff, stageNum).perfect > 0;
+}
+function countTotalAiClears() {
+  let total = 0;
+  for (const d of DIFFS) for (let n = 1; n <= TOTAL_STAGES; n++) {
+    const c = getAiCount(d, n);
+    total += c.clear + c.perfect;
+  }
+  return total;
+}
+function countTotalAiPerfects() {
+  let total = 0;
+  for (const d of DIFFS) for (let n = 1; n <= TOTAL_STAGES; n++) {
+    total += getAiCount(d, n).perfect;
+  }
+  return total;
+}
+function countNormalClears() {
+  let total = 0;
+  for (const d of DIFFS) for (let n = 1; n <= TOTAL_STAGES; n++) {
+    if (hasNormalClear(d, n)) total++;
+  }
+  return total;
+}
+function countNormalPerfects() {
+  let total = 0;
+  for (const d of DIFFS) for (let n = 1; n <= TOTAL_STAGES; n++) {
+    if (hasNormalPerfect(d, n)) total++;
+  }
+  return total;
+}
+function countCustomClears() {
+  let total = 0;
+  for (const v of Object.values(progress.customClears)) total += v.clear + v.perfect;
+  return total;
+}
+function allStages(fn) { for (let n = 1; n <= TOTAL_STAGES; n++) if (!fn(n)) return false; return true; }
+function allStagesOfDiff(diff, fn) { for (let n = 1; n <= TOTAL_STAGES; n++) if (!fn(diff, n)) return false; return true; }
+
+// ========== 実績定義（240個） ==========
+function STAGES_CLEAR_COUNT() { return countNormalClears() + countTotalAiClears(); }
+function COUNT_PERFECT() { return countNormalPerfects() + countTotalAiPerfects(); }
+
+function buildAchievements() {
+  const list = [];
+  const add = (id, cat, icon, title, desc, check) => list.push({ id, cat, icon, title, desc, check });
+
+  // 基本実績
+  add('first_clear', 'NORMAL', '🥉', 'FIRST CLEAR!', 'いずれかのステージを初めてCLEAR以上する', () => STAGES_CLEAR_COUNT() >= 1);
+  add('first_perfect', 'NORMAL', '🌈', 'FIRST PERFECT!', 'いずれかのステージをノーダメ(PERFECT)でクリアする', () => COUNT_PERFECT() >= 1);
+  add('clear_10', 'NORMAL', '🎖', 'Getting Started', '10回ステージをクリアする', () => countNormalClears() >= 10);
+  add('clear_50', 'NORMAL', '🏅', 'Half Century', '50回ステージをクリアする', () => countNormalClears() >= 50);
+  add('clear_100', 'NORMAL', '💯', 'Centurion', '100回ステージをクリアする', () => countNormalClears() >= 100);
+  add('clear_500', 'NORMAL', '🌟', 'Stage Master', '500回ステージをクリアする', () => countNormalClears() >= 500);
+  add('perfect_10', 'NORMAL', '💎', 'Flawless x10', 'PERFECT CLEARを10回達成', () => countNormalPerfects() >= 10);
+  add('perfect_50', 'NORMAL', '👑', 'Flawless x50', 'PERFECT CLEARを50回達成', () => countNormalPerfects() >= 50);
+  add('perfect_100', 'NORMAL', '🏆', 'Flawless x100', 'PERFECT CLEARを100回達成', () => countNormalPerfects() >= 100);
+
+  // 難易度別全クリア
+  for (const d of DIFFS) {
+    const dIcon = d === 'EASY' ? '🟢' : d === 'NORMAL' ? '🔵' : '🔴';
+    add(`${d.toLowerCase()}_all_c`, 'NORMAL', dIcon, `${d} ALL CLEAR!!!`, `${d}の全500ステージをCLEAR以上にする`, () => allStagesOfDiff(d, (df, n) => hasNormalClear(df, n)));
+    add(`${d.toLowerCase()}_all_p`, 'NORMAL', '🌈', `${d} ALL PERFECT!!!`, `${d}の全500ステージをPERFECT CLEARする`, () => allStagesOfDiff(d, (df, n) => hasNormalPerfect(df, n)));
+  }
+
+  // 全ステージクリア系
+  add('all_stg_c', 'NORMAL', '🏅', 'ALL 500 STAGE CLEAR!!!', '全500ステージをいずれかのモードでCLEAR以上にする', () => allStages(n => hasAnyClear(n)));
+  add('all_stg_p', 'NORMAL', '✨', 'ALL 500 STAGE PERFECT!!!', '全500ステージをいずれかのモードでPERFECT CLEARする', () => allStages(n => hasAnyPerfect(n)));
+  add('trinity_c', 'NORMAL', '🔥', 'TRINITY CLEAR!!!', 'EASY/NORMAL/HARD全てで全500ステージをCLEAR以上', () => DIFFS.every(d => allStagesOfDiff(d, (df, n) => hasNormalClear(df, n))));
+  add('trinity_p', 'NORMAL', '💠', 'TRINITY PERFECT!!!', 'EASY/NORMAL/HARD全てで全500ステージをPERFECT', () => DIFFS.every(d => allStagesOfDiff(d, (df, n) => hasNormalPerfect(df, n))));
+
+  // マイルストーンステージ（10の倍数）クリア
+  for (let m = 10; m <= 500; m += 10) {
+    add(`milestone_${m}_c`, 'NORMAL', '🎯', `STAGE ${m} CLEAR`, `マイルストーンSTAGE ${m}をCLEAR以上にする`, () => hasAnyClear(m));
+    if (m % 50 === 0) {
+      add(`milestone_${m}_p`, 'NORMAL', '💫', `STAGE ${m} PERFECT`, `マイルストーンSTAGE ${m}をPERFECT CLEARする`, () => hasAnyPerfect(m));
+    }
+  }
+
+  // 特定ステージクリア
+  for (const n of [1, 10, 50, 100, 200, 300, 400, 500]) {
+    add(`stg${n}_hard_c`, 'NORMAL', '👹', `STAGE ${n} HARD CLEAR`, `HARDでSTAGE ${n}をCLEAR以上にする`, () => hasNormalClear('HARD', n));
+    add(`stg${n}_hard_p`, 'NORMAL', '🪽', `STAGE ${n} HARD PERFECT`, `HARDでSTAGE ${n}をPERFECT CLEARする`, () => hasNormalPerfect('HARD', n));
+  }
+
+  // AIモード実績
+  add('ai_first_c', 'AI', '🤖', 'AI CHALLENGER', 'AI LEARNモードで初めてCLEAR以上する', () => countTotalAiClears() >= 1);
+  add('ai_first_p', 'AI', '🧠', 'OUTSMARTED THE AI', 'AI LEARNモードで初めてPERFECT CLEARする', () => countTotalAiPerfects() >= 1);
+  add('ai_10_wins', 'AI', '📈', 'AI RIVAL', 'AIモードで累計10回クリアする', () => countTotalAiClears() >= 10);
+  add('ai_30_wins', 'AI', '🏆', 'AI DOMINATOR', 'AIモードで累計30回クリアする', () => countTotalAiClears() >= 30);
+  add('ai_100_wins', 'AI', '🚀', 'AI OVERLORD', 'AIモードで累計100回クリアする', () => countTotalAiClears() >= 100);
+  add('ai_500_wins', 'AI', '👽', 'AI NEMESIS', 'AIモードで累計500回クリアする', () => countTotalAiClears() >= 500);
+  add('ai_perfect_10', 'AI', '🔮', 'AI WHISPERER', 'AIモードでPERFECT CLEARを10回達成', () => countTotalAiPerfects() >= 10);
+  add('ai_perfect_50', 'AI', '🌌', 'AI MIND READER', 'AIモードでPERFECT CLEARを50回達成', () => countTotalAiPerfects() >= 50);
+
+  for (const d of DIFFS) {
+    const dIcon = d === 'EASY' ? '🟢' : d === 'NORMAL' ? '🔵' : '🟣';
+    add(`ai_${d.toLowerCase()}_all_c`, 'AI', dIcon, `AI ${d} ALL CLEAR!!!`, `AI ${d}の全500ステージをCLEAR以上にする`, () => allStagesOfDiff(d, (df, n) => hasAiClear(df, n)));
+    add(`ai_${d.toLowerCase()}_all_p`, 'AI', '🌈', `AI ${d} ALL PERFECT!!!`, `AI ${d}の全500ステージをPERFECT CLEARする`, () => allStagesOfDiff(d, (df, n) => hasAiPerfect(df, n)));
+  }
+
+  // AI学習関連
+  add('ai_learn_10', 'AI', '📚', 'AI STUDENT', 'AI学習を10セッション記録する', () => aiLearn.sessions >= 10);
+  add('ai_learn_50', 'AI', '🎓', 'AI TEACHER', 'AI学習を50セッション記録する', () => aiLearn.sessions >= 50);
+  add('ai_learn_100', 'AI', '🏫', 'AI PROFESSOR', 'AI学習を100セッション記録する', () => aiLearn.sessions >= 100);
+  add('ai_perfect_streak_3', 'AI', '🔥', 'ON FIRE', 'AIモードでPERFECTを3連勝する', () => aiLearn.perfectStreak >= 3);
+  add('ai_perfect_streak_5', 'AI', '⚡', 'UNSTOPPABLE', 'AIモードでPERFECTを5連勝する', () => aiLearn.perfectStreak >= 5);
+  add('ai_winrate_50', 'AI', '📊', 'COIN FLIPPER', 'AIモードの勝率を50%にする', () => aiLearn.sessions >= 10 && aiLearn.wins / aiLearn.sessions >= 0.5);
+  add('ai_winrate_80', 'AI', '📈', 'AI WHISPERER 2', 'AIモードの勝率を80%にする', () => aiLearn.sessions >= 10 && aiLearn.wins / aiLearn.sessions >= 0.8);
+  add('ai_winrate_95', 'AI', '🚀', 'AI DOMINATOR 2', 'AIモードの勝率を95%にする', () => aiLearn.sessions >= 20 && aiLearn.wins / aiLearn.sessions >= 0.95);
+
+  // カスタムマップ実績
+  add('custom_first', 'CUSTOM', '✏', 'MAP MAKER', 'カスタムマップを1つ作成する', () => customMaps.length >= 1);
+  add('custom_3', 'CUSTOM', '🗺', 'LEVEL DESIGNER', 'カスタムマップを3つ作成する', () => customMaps.length >= 3);
+  add('custom_10', 'CUSTOM', '🏗', 'GAME DESIGNER', 'カスタムマップを10個作成する', () => customMaps.length >= 10);
+  add('custom_clear_1', 'CUSTOM', '🎮', 'TEST PLAYER', 'カスタムマップを初めてクリアする', () => countCustomClears() >= 1);
+  add('custom_clear_10', 'CUSTOM', '🎯', 'QA SPECIALIST', 'カスタムマップを10回クリアする', () => countCustomClears() >= 10);
+  add('custom_clear_50', 'CUSTOM', '🏆', 'MAP MASTER', 'カスタムマップを50回クリアする', () => countCustomClears() >= 50);
+  add('custom_perfect_1', 'CUSTOM', '🌈', 'CUSTOM PERFECT', 'カスタムマップをPERFECT CLEARする', () => Object.values(progress.customClears).some(v => v.perfect > 0));
+  add('custom_import', 'CUSTOM', '📥', 'MAP IMPORTER', '共有されたマップをインポートする', () => customMaps.some(m => m.imported));
+  add('custom_export', 'CUSTOM', '📤', 'MAP SHARER', '自作マップを共有用にエクスポートする', () => customMaps.some(m => m.exported));
+
+  // 特別実績
+  add('unlock_100', 'SPECIAL', '🗝', 'UNLOCK 100', '100ステージを解放する', () => progress.unlocked >= 100);
+  add('unlock_500', 'SPECIAL', '🔑', 'UNLOCK ALL 500', '全500ステージを解放する', () => progress.unlocked >= 500);
+  add('grand_master', 'SPECIAL', '👑', 'MINI DOOM GRAND MASTER', '通常＆AIの全難易度・全500ステージをPERFECT CLEAR', () =>
+    DIFFS.every(d => allStagesOfDiff(d, (df, n) => hasNormalPerfect(df, n) && hasAiPerfect(df, n))));
+
+  // 変な実績（ファニー）
+  const funny = [
+    ['shot_1000', '🔫', 'TRIGGER HAPPY', '合計1000発撃つ', () => progress.stats.totalShots >= 1000],
+    ['shot_10000', '💥', 'AMMO GOD', '合計10000発撃つ', () => progress.stats.totalShots >= 10000],
+    ['kill_100', '💀', 'FIRST BLOOD x100', '合計100体倒す', () => progress.stats.totalKills >= 100],
+    ['kill_1000', '☠️', 'MASSACRE', '合計1000体倒す', () => progress.stats.totalKills >= 1000],
+    ['kill_10000', '🌋', 'GENOCIDE', '合計10000体倒す', () => progress.stats.totalKills >= 10000],
+    ['death_1', '😵', 'FIRST DEATH', '初めて死亡する', () => progress.stats.totalDeaths >= 1],
+    ['death_10', '😱', 'REPEAT OFFENDER', '10回死亡する', () => progress.stats.totalDeaths >= 10],
+    ['death_100', '🤕', 'HUMAN SHIELD', '100回死亡する', () => progress.stats.totalDeaths >= 100],
+    ['death_500', '🩹', 'PROFESSIONAL DIE', '500回死亡する', () => progress.stats.totalDeaths >= 500],
+    ['play_1h', '⏰', 'TIME WASTER', '合計プレイ時間1時間', () => progress.stats.totalPlaytime >= 3600],
+    ['play_10h', '⌛', 'GAME ADDICT', '合計プレイ時間10時間', () => progress.stats.totalPlaytime >= 36000],
+    ['play_100h', '🌙', 'NIGHT OWL', '合計プレイ時間100時間', () => progress.stats.totalPlaytime >= 360000],
+    ['milestone_10_no_hit', '🛡', 'STAGE 10 FLAWLESS', 'STAGE 10をノーダメクリア', () => hasNormalPerfect('EASY', 10) || hasNormalPerfect('NORMAL', 10) || hasNormalPerfect('HARD', 10)],
+    ['milestone_100_no_hit', '🛡', 'STAGE 100 FLAWLESS', 'STAGE 100をノーダメクリア', () => hasNormalPerfect('EASY', 100) || hasNormalPerfect('NORMAL', 100) || hasNormalPerfect('HARD', 100)],
+    ['milestone_500_no_hit', '🛡', 'STAGE 500 FLAWLESS', 'STAGE 500をノーダメクリア', () => hasNormalPerfect('EASY', 500) || hasNormalPerfect('NORMAL', 500) || hasNormalPerfect('HARD', 500)],
+    ['night_owl', '🦉', 'NIGHT OWL', '夜中にプレイする', () => { const h = new Date().getHours(); return h >= 0 && h < 5; }],
+    ['early_bird', '🐦', 'EARLY BIRD', '朝5時前にプレイする', () => { const h = new Date().getHours(); return h >= 0 && h < 5; }],
+    ['weekend', '🎉', 'WEEKEND GAMER', '週末にプレイする', () => { const d = new Date().getDay(); return d === 0 || d === 6; }],
+    ['monday', '😴', 'MONDAY BLUES', '月曜日にプレイする', () => new Date().getDay() === 1],
+    ['friday', '🍻', 'FRIDAY FEVER', '金曜日にプレイする', () => new Date().getDay() === 5],
+    ['holiday', '🎄', 'HOLIDAY GAMER', 'クリスマスにプレイする', () => { const d = new Date(); return d.getMonth() === 11 && d.getDate() === 25; }],
+    ['newyear', '🧨', 'NEW YEAR GAMER', '元旦にプレイする', () => { const d = new Date(); return d.getMonth() === 0 && d.getDate() === 1; }],
+    ['april_fool', '😜', 'APRIL FOOL', '4月1日にプレイする', () => { const d = new Date(); return d.getMonth() === 3 && d.getDate() === 1; }],
+    ['halloween', '🎃', 'HALLOWEEN GAMER', 'ハロウィンにプレイする', () => { const d = new Date(); return d.getMonth() === 9 && d.getDate() === 31; }],
+    ['random_clear', '🎲', 'LUCKY STRIKE', 'ランダムなステージをクリア', () => countNormalClears() >= 1],
+    ['rich', '💰', 'RICH GAMER', 'スコア10万を達成', () => Object.values(progress.scores).some(s => s >= 100000)],
+    ['rich_2', '💎', 'MILLIONAIRE', 'スコア100万を達成', () => Object.values(progress.scores).some(s => s >= 1000000)],
+    ['perfect_500', '🏆', 'PERFECT x500', 'PERFECT CLEARを500回達成', () => countNormalPerfects() >= 500],
+    ['clear_1000', '💯', 'CLEAR x1000', 'ステージクリアを1000回達成', () => countNormalClears() >= 1000],
+    ['ai_master', '🧠', 'AI MASTER', 'AIモードで全ステージPERFECT', () => DIFFS.every(d => allStagesOfDiff(d, (df, n) => hasAiPerfect(df, n)))],
+    ['custom_master', '🏗', 'CUSTOM MASTER', '自作マップを全てPERFECT CLEAR', () => customMaps.length > 0 && customMaps.every(m => (progress.customClears[m.id]?.perfect || 0) > 0)],
+    ['shared_map', '🔗', 'MAP SHAREER', '共有用JSONをエクスポート', () => customMaps.some(m => m.exported)],
+    ['imported_map', '📥', 'MAP IMPORTED', '共有マップをインポート', () => customMaps.some(m => m.imported)],
+  ];
+  funny.forEach(([id, icon, title, desc, check]) => add(id, 'SPECIAL', icon, title, desc, check));
+
+  // イベントベース実績（フラグで管理）
+  const eventAch = [
+    ['keybind_change', '⌨', 'REBIND ER', 'キー設定を変更する'],
+    ['settings_change', '⚙', 'TWEAKER', '設定を変更する'],
+    ['export_data', '💾', 'BACKUP HERO', 'データをエクスポートする'],
+    ['import_data', '📥', 'DATA RESTORER', 'データをインポートする'],
+    ['reset_ai', '🗑', 'AI ERASER', 'AI学習データを初期化する'],
+    ['view_achievements', '🏆', 'ACHIEVEMENT HUNTER', '実績画面を開く'],
+    ['open_editor', '✏', 'MAP CREATOR', 'マップエディタを開く'],
+    ['play_custom', '🎮', 'CUSTOM PLAYER', 'カスタムマップでプレイする'],
+  ];
+  eventAch.forEach(([id, icon, title, desc]) => {
+    add(id, 'SPECIAL', icon, title, desc, () => Boolean(achievementFlags[id]));
+  });
+
+  // 難易度別個別ステージ実績
+  for (const d of DIFFS) {
+    for (const n of [1, 10, 50, 100, 200, 500]) {
+      const dIcon = d === 'EASY' ? '🟢' : d === 'NORMAL' ? '🔵' : '🔴';
+      add(`${d.toLowerCase()}_stg${n}_c`, 'NORMAL', dIcon, `${d} STAGE ${n} CLEAR`, `${d}でSTAGE ${n}をクリア`, () => hasNormalClear(d, n));
+      add(`${d.toLowerCase()}_stg${n}_p`, 'NORMAL', '🌈', `${d} STAGE ${n} PERFECT`, `${d}でSTAGE ${n}をPERFECT`, () => hasNormalPerfect(d, n));
+    }
+  }
+
+  // AIモード個別ステージ実績
+  for (const d of DIFFS) {
+    for (const n of [1, 10, 50, 100, 200, 500]) {
+      add(`ai_${d.toLowerCase()}_stg${n}_c`, 'AI', '🤖', `AI ${d} STAGE ${n} CLEAR`, `AI ${d}でSTAGE ${n}をクリア`, () => hasAiClear(d, n));
+      add(`ai_${d.toLowerCase()}_stg${n}_p`, 'AI', '🧠', `AI ${d} STAGE ${n} PERFECT`, `AI ${d}でSTAGE ${n}をPERFECT`, () => hasAiPerfect(d, n));
+    }
+  }
+
+  return list;
+}
+
+const achievementFlags = {};
+let ACHIEVEMENTS = buildAchievements();
+if (ACHIEVEMENTS.length > 240) ACHIEVEMENTS = ACHIEVEMENTS.slice(0, 240);
+
+function trackAchievement(flag) {
+  achievementFlags[flag] = true;
+}
+
+// ========== ゲーム状態 ==========
+let mode = 'title', selectedStageIdx = 0;
+let currentStageNum = 1;
+let currentCustomMap = null;
+let modalBtns = [], modalFocusIdx = 0;
+let currentStage = getStage(1), activePreset = DIFF_PRESETS.EASY;
+let player, enemies, pickups, keys = {}, score = 0;
+let shootTimer = 0, damageFlash = 0, bobPhase = 0;
+let sessionStats = { damages: 0, damageDealt: 0, shots: 0, kills: 0, startTime: 0, avgDistanceSum: 0, avgDistanceCount: 0 };
+let stagePage = 0;
+
+function isWaitingForPointerLock() {
+  return Boolean(settings.mouseOn) && mode === 'playing' && document.pointerLockElement !== canvas;
+}
+
+function buildBadgeHTML(stageNum) {
+  if (currentCustomMap) return '';
+  if (selectedMode === 'APPEND') {
+    const c = getAiCount(appendBaseDiff, stageNum);
+    if (c.clear === 0 && c.perfect === 0) return '';
+    return `<div class="ai-counts"><span class="txt-gold">C:${c.clear}</span><span class="txt-rainbow">P:${c.perfect}</span></div>`;
+  }
+  const st = progress.normalStatus[selectedMode]?.[stageNum] || 0;
+  if (st >= 2) return `<span class="chuni-frame rainbow">PERFECT</span>`;
+  if (st === 1) return `<span class="chuni-frame gold">CLEAR</span>`;
+  return '';
+}
+
+function isStageUnlocked(num) {
+  if (num % 10 === 0) return true;
+  return num <= progress.unlocked;
+}
+
+function renderStageGrid() {
+  const grid = document.getElementById('stage-grid');
+  grid.innerHTML = '';
+  const start = stagePage * STAGES_PER_PAGE + 1;
+  const end = Math.min(start + STAGES_PER_PAGE - 1, TOTAL_STAGES);
+  for (let n = start; n <= end; n++) {
+    const locked = !isStageUnlocked(n);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isMilestone = n % 10 === 0;
+    btn.className = 'stage-btn' + (locked ? ' locked' : '') + (n === currentStageNum ? ' selected' : '') + (isMilestone ? ' milestone' : '');
+    const hs = progress.scores[n] || 0;
+    const badge = locked ? '' : buildBadgeHTML(n);
+    btn.innerHTML =
+      `<span>${locked ? '🔒' : ''}${n}</span>` +
+      `<span class="hs">${locked ? '' : (hs ? hs : '')}</span>` +
+      `<div class="badge-slot">${badge}</div>`;
+    btn.addEventListener('click', () => {
+      if (locked) { showTitleMsg(`STAGE ${n} は未解放です`); sfx.hurt(); return; }
+      currentStageNum = n;
+      currentCustomMap = null;
+      renderStageGrid(); updateStartBtnText(); sfx.move();
+    });
+    grid.appendChild(btn);
+  }
+  document.getElementById('stage-page-info').textContent = `${start}-${end} / ${TOTAL_STAGES}`;
+  document.getElementById('stage-prev-btn').disabled = stagePage === 0;
+  document.getElementById('stage-next-btn').disabled = end >= TOTAL_STAGES;
+  updateStartBtnText();
+}
+
+function updateStartBtnText() {
+  const label = selectedMode === 'APPEND' ? `AI(${appendBaseDiff})` : selectedMode;
+  if (currentCustomMap) {
+    document.getElementById('start-btn').textContent = `START CUSTOM: ${currentCustomMap.name} [${label}]`;
+  } else {
+    const unlocked = isStageUnlocked(currentStageNum);
+    document.getElementById('start-btn').textContent = unlocked ? `START STAGE ${currentStageNum} [${label}]` : `STAGE ${currentStageNum} LOCKED`;
+  }
+}
+
+function showTitleMsg(t) { document.getElementById('title-msg').textContent = t; }
+
+document.querySelectorAll('#mode-bar .chip-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedMode = btn.dataset.mode;
+    document.querySelectorAll('#mode-bar .chip-btn').forEach(b => b.classList.toggle('selected', b === btn));
+    updateAppendUI(); renderStageGrid(); sfx.move();
+  });
+});
+document.querySelectorAll('#append-base-bar .chip-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    appendBaseDiff = btn.dataset.base;
+    document.querySelectorAll('#append-base-bar .chip-btn').forEach(b => b.classList.toggle('selected', b === btn));
+    updateAppendUI(); renderStageGrid(); sfx.move();
+  });
+});
+
+document.getElementById('stage-prev-btn').addEventListener('click', () => {
+  if (stagePage > 0) { stagePage--; renderStageGrid(); sfx.move(); }
+});
+document.getElementById('stage-next-btn').addEventListener('click', () => {
+  if ((stagePage + 1) * STAGES_PER_PAGE < TOTAL_STAGES) { stagePage++; renderStageGrid(); sfx.move(); }
+});
+document.getElementById('stage-jump-btn').addEventListener('click', () => {
+  const input = document.getElementById('stage-jump-input');
+  const n = Math.floor(clampNum(input.value, 1, TOTAL_STAGES, 1));
+  stagePage = Math.floor((n - 1) / STAGES_PER_PAGE);
+  currentStageNum = n;
+  currentCustomMap = null;
+  renderStageGrid(); sfx.move();
+});
+document.getElementById('stage-jump-input').addEventListener('keydown', e => {
+  if (e.code === 'Enter') document.getElementById('stage-jump-btn').click();
+});
+
+function showModal(title, color, msg, actions, isPerfect = false) {
+  const titleEl = document.getElementById('modal-title');
+  titleEl.textContent = title;
+  titleEl.style.color = color;
+  titleEl.classList.toggle('perfect-title', Boolean(isPerfect));
+  document.getElementById('modal-msg').innerHTML = msg;
+  const wrap = document.getElementById('modal-btns');
+  wrap.innerHTML = '';
+  modalBtns = actions; modalFocusIdx = 0;
+  if (document.pointerLockElement) document.exitPointerLock();
+  actions.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'action-btn' + (i === 0 ? ' selected' : '');
+    b.textContent = a.label; b.addEventListener('click', a.fn);
+    wrap.appendChild(b);
+  });
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+function updateModalFocus() { document.querySelectorAll('#modal-btns .action-btn').forEach((el, i) => el.classList.toggle('selected', i === modalFocusIdx)); }
+
+function openTitle() {
+  mode = 'title'; keys = {};
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.getElementById('title-overlay').classList.remove('hidden');
+  showTitleMsg(''); updateAppendUI(); renderStageGrid();
+}
+
+function startStage(num) {
+  if (!isStageUnlocked(num)) { showTitleMsg(`STAGE ${num} は未解放です`); return; }
+  currentStageNum = num;
+  currentCustomMap = null;
+  currentStage = getStage(num);
+  startCurrentStage();
+}
+
+function startCustomMap(mapData) {
+  currentCustomMap = mapData;
+  currentStage = {
+    num: 0, name: mapData.name, map: mapData.map,
+    playerSpawn: mapData.playerSpawn,
+    ammo: mapData.ammo,
+    enemies: mapData.enemies.map(e => ({ ...e })),
+    pickups: mapData.pickups.map(p => ({ ...p, taken: false })),
+    isCustom: true,
+  };
+  startCurrentStage();
+}
+
+function startCurrentStage() {
+  const st = currentStage;
+  const baseKey = selectedMode === 'APPEND' ? appendBaseDiff : selectedMode;
+  activePreset = DIFF_PRESETS[baseKey];
+  sessionStats = { damages: 0, damageDealt: 0, shots: 0, kills: 0, startTime: performance.now(), avgDistanceSum: 0, avgDistanceCount: 0 };
+
+  player = { x: st.playerSpawn.x, y: st.playerSpawn.y, dir: 0, hp: 100, ammo: Math.max(12, Math.round(st.ammo * activePreset.ammoMult)), z: 0, vz: 0 };
+  const bias = selectedMode === 'APPEND' ? aiLearn.strafeBias : 0;
+  const predicted = bias > 0.15 ? -1 : bias < -0.15 ? 1 : 0;
+  enemies = st.enemies.map((e, i) => {
+    const hp = Math.max(1, Math.round(e.hp * activePreset.hpMult));
+    return { ...e, hp, maxHp: hp, flankDir: predicted && i % 4 !== 3 ? predicted : e.flankDir, speed: e.speed * activePreset.speedMult, alive: true, cooldown: 0, hitFlash: 0, strafeTimer: 0 };
+  });
+  pickups = st.pickups.map(p => ({ ...p, taken: false }));
+  score = 0; shootTimer = 0; damageFlash = 0; bobPhase = 0; keys = {};
+  lastTime = performance.now(); mode = 'playing';
+  document.getElementById('title-overlay').classList.add('hidden');
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.getElementById('editor-overlay').classList.add('hidden');
+  document.getElementById('mymaps-overlay').classList.add('hidden');
+  updateHUD(); render();
+}
+
+function pauseGame() {
+  if (mode !== 'playing') return;
+  mode = 'paused'; keys = {};
+  showModal('PAUSED', '#ffae42', `STAGE ${currentStage.num || 'CUSTOM'} / ${selectedMode}`, [
+    { label: 'RESUME', fn: () => { mode = 'playing'; keys = {}; lastTime = performance.now(); document.getElementById('modal-overlay').classList.add('hidden'); } },
+    { label: 'RETRY', fn: () => { if (currentCustomMap) startCustomMap(currentCustomMap); else startStage(currentStageNum); } },
+    { label: '設定', fn: openSettings },
+    { label: 'STAGE SELECT', fn: openTitle },
+  ], false);
+}
+
+function endGame(victory) {
+  if (mode !== 'playing') return;
+  keys = {};
+  const playtime = Math.floor((performance.now() - sessionStats.startTime) / 1000);
+  progress.stats.totalPlaytime += playtime;
+  progress.stats.totalShots += sessionStats.shots;
+  progress.stats.totalKills += sessionStats.kills;
+
+  if (selectedMode === 'APPEND') {
+    const avgDist = sessionStats.avgDistanceCount > 0 ? sessionStats.avgDistanceSum / sessionStats.avgDistanceCount : 1.9;
+    recordAIOutcome(victory, { ...sessionStats, avgDistance: avgDist });
+  }
+
+  if (victory) {
+    mode = 'clear';
+    const isPerfect = sessionStats.damages === 0;
+    if (isPerfect) sfx.perfect(); else sfx.clear();
+
+    if (currentCustomMap) {
+      const id = currentCustomMap.id;
+      const cur = progress.customClears[id] || { clear: 0, perfect: 0 };
+      if (isPerfect) cur.perfect++; else cur.clear++;
+      progress.customClears[id] = cur;
+    } else {
+      if (!progress.scores[currentStageNum] || score > progress.scores[currentStageNum]) progress.scores[currentStageNum] = score;
+      if (currentStageNum >= progress.unlocked && progress.unlocked < TOTAL_STAGES) progress.unlocked = currentStageNum + 1;
+
+      if (selectedMode === 'APPEND') {
+        const cur = progress.aiCounts[appendBaseDiff][currentStageNum] || { clear: 0, perfect: 0 };
+        if (isPerfect) cur.perfect++; else cur.clear++;
+        progress.aiCounts[appendBaseDiff][currentStageNum] = cur;
+      } else {
+        const prev = progress.normalStatus[selectedMode][currentStageNum] || 0;
+        progress.normalStatus[selectedMode][currentStageNum] = Math.max(prev, isPerfect ? 2 : 1);
+      }
+    }
+    saveProgress(progress);
+
+    const actions = [];
+    if (!currentCustomMap && currentStageNum < TOTAL_STAGES && isStageUnlocked(currentStageNum + 1)) {
+      actions.push({ label: 'NEXT STAGE', fn: () => startStage(currentStageNum + 1) });
+    }
+    actions.push({ label: 'RETRY', fn: () => { if (currentCustomMap) startCustomMap(currentCustomMap); else startStage(currentStageNum); } });
+    actions.push({ label: 'STAGE SELECT', fn: openTitle });
+    const titleText = isPerfect ? 'STAGE PERFECT CLEAR' : 'STAGE CLEAR!';
+    const modeLabel = selectedMode === 'APPEND' ? `AI(${appendBaseDiff})` : selectedMode;
+    const stageLabel = currentCustomMap ? `CUSTOM: ${currentCustomMap.name}` : `STAGE ${currentStageNum}`;
+    showModal(titleText, '#40c057', `${stageLabel} (${modeLabel}) ${isPerfect ? 'ノーダメ制覇！' : '制覇！'}<br>SCORE: ${score}`, actions, isPerfect);
+  } else {
+    mode = 'gameover';
+    progress.stats.totalDeaths++;
+    saveProgress(progress);
+    const stageLabel = currentCustomMap ? `CUSTOM: ${currentCustomMap.name}` : `STAGE ${currentStageNum}`;
+    showModal('YOU DIED', '#ff3b1f', `${stageLabel} (${selectedMode}) で撃沈…<br>SCORE: ${score}`, [
+      { label: 'RETRY', fn: () => { if (currentCustomMap) startCustomMap(currentCustomMap); else startStage(currentStageNum); } },
+      { label: 'STAGE SELECT', fn: openTitle },
+    ], false);
+  }
+}
+
+function updateHUD() {
+  const diffEl = document.getElementById('hud-diff');
+  diffEl.textContent = selectedMode === 'APPEND' ? `AI(${appendBaseDiff})` : selectedMode;
+  diffEl.className = 'diff-badge' + (selectedMode === 'APPEND' ? ' append' : '');
+  document.getElementById('hud-stage').textContent = currentCustomMap ? 'C' : currentStageNum;
+  document.getElementById('hud-hp').textContent = Math.max(0, Math.floor(player.hp));
+  document.getElementById('hud-ammo').textContent = player.ammo;
+  document.getElementById('hud-enemies').textContent = enemies.filter(e => e.alive).length;
+  document.getElementById('hud-score').textContent = score;
+}
+
+function isWall(x, y) {
+  const mx = Math.floor(x), my = Math.floor(y);
+  if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) return 1;
+  return currentStage.map[my][mx];
+}
+function hasLineOfSight(x1, y1, x2, y2) {
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.ceil(dist * 12);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (isWall(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
+  }
+  return true;
+}
+
+function shoot() {
+  if (mode !== 'playing' || isWaitingForPointerLock() || shootTimer > 0 || player.ammo <= 0) return;
+  player.ammo--; shootTimer = 0.22; sfx.shoot();
+  sessionStats.shots++;
+  let hitCount = 0, killedCount = 0;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const dx = e.x - player.x, dy = e.y - player.y;
+    let angle = Math.atan2(dy, dx) - player.dir;
+    while (angle > Math.PI) angle -= Math.PI * 2;
+    while (angle < -Math.PI) angle += Math.PI * 2;
+    if (Math.abs(angle) < 0.15 && hasLineOfSight(player.x, player.y, e.x, e.y)) {
+      e.hp--; e.hitFlash = 0.15; score += 50; hitCount++;
+      sessionStats.damageDealt++;
+      if (e.hp <= 0) { e.alive = false; score += 200; player.ammo += 4; killedCount++; sessionStats.kills++; }
+    }
+  }
+  if (killedCount > 0) sfx.kill();
+  else if (hitCount > 0) sfx.hit();
+  updateHUD();
+  if (enemies.every(e => !e.alive)) endGame(true);
+}
+
+function isActionHeld(action) {
+  const code = keybinds[action];
+  if (keys[code]) return true;
+  if (action === 'forward' && keys['ArrowUp']) return true;
+  if (action === 'backward' && keys['ArrowDown']) return true;
+  if (action === 'turnLeft' && keys['ArrowLeft']) return true;
+  if (action === 'turnRight' && keys['ArrowRight']) return true;
+  if (action === 'fire' && (keys['Enter'] || keys['NumpadEnter'] || keys['Space'] || keys['TouchFire'] || keys['MouseFire'])) return true;
+  if (action === 'jump' && (keys['ShiftLeft'] || keys['ShiftRight'])) return true;
+  return false;
+}
+
+function update(dt) {
+  const moveSpeed = 3.2 * dt, rotSpeed = 2.4 * settings.turnSpeed * dt;
+  if (isActionHeld('turnLeft')) player.dir -= rotSpeed;
+  if (isActionHeld('turnRight')) player.dir += rotSpeed;
+
+  let dx = 0, dy = 0;
+  if (isActionHeld('forward')) { dx += Math.cos(player.dir) * moveSpeed; dy += Math.sin(player.dir) * moveSpeed; }
+  if (isActionHeld('backward')) { dx -= Math.cos(player.dir) * moveSpeed; dy -= Math.sin(player.dir) * moveSpeed; }
+  if (isActionHeld('left')) {
+    dx += Math.sin(player.dir) * moveSpeed; dy -= Math.cos(player.dir) * moveSpeed;
+    if (selectedMode === 'APPEND') aiLearn.playerLeftMoves += dt;
+  }
+  if (isActionHeld('right')) {
+    dx -= Math.sin(player.dir) * moveSpeed; dy += Math.cos(player.dir) * moveSpeed;
+    if (selectedMode === 'APPEND') aiLearn.playerRightMoves += dt;
+  }
+
+  if (!isBlockedForActor(player.x + dx, player.y, currentStage.map, 0.28)) player.x += dx;
+  if (!isBlockedForActor(player.x, player.y + dy, currentStage.map, 0.28)) player.y += dy;
+
+  if (player.z > 0 || player.vz > 0) {
+    player.z += player.vz * dt; player.vz -= 6.5 * dt;
+    if (player.z <= 0) { player.z = 0; player.vz = 0; }
+  }
+  if (Math.hypot(dx, dy) > 0.001 && player.z === 0) bobPhase += dt * 10;
+  if (shootTimer > 0) shootTimer = Math.max(0, shootTimer - dt);
+  if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt);
+
+  if (isActionHeld('fire')) { shoot(); if (mode !== 'playing') return; }
+
+  for (const pk of pickups) {
+    if (!pk.taken && Math.hypot(pk.x - player.x, pk.y - player.y) < 0.65) {
+      pk.taken = true; sfx.pickup();
+      if (pk.type === 'ammo') player.ammo += pk.amount;
+      else player.hp = Math.min(100, player.hp + pk.amount);
+      updateHUD();
+    }
+  }
+
+  const aliveEnemies = enemies.filter(e => e.alive);
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+    if (e.cooldown > 0) e.cooldown = Math.max(0, e.cooldown - dt);
+    const edx = player.x - e.x, edy = player.y - e.y, dist = Math.hypot(edx, edy);
+    sessionStats.avgDistanceSum += dist * dt;
+    sessionStats.avgDistanceCount += dt;
+    if (dist < 8.5 && hasLineOfSight(e.x, e.y, player.x, player.y)) {
+      let vx = edx / (dist || 1), vy = edy / (dist || 1);
+      if (selectedMode === 'APPEND') {
+        const perpX = -vy * e.flankDir, perpY = vx * e.flankDir;
+        const radialWeight = e.cooldown <= 0 ? 1.0 : Math.max(-0.6, Math.min(1.0, (dist - aiLearn.preferredRange) * 0.5));
+        vx = vx * radialWeight + perpX * aiLearn.flankWeight;
+        vy = vy * radialWeight + perpY * aiLearn.flankWeight;
+        const aggressionBoost = aiLearn.aggressionLevel * 0.3;
+        vx += (edx / (dist || 1)) * aggressionBoost;
+        vy += (edy / (dist || 1)) * aggressionBoost;
+        const len = Math.hypot(vx, vy) || 1;
+        vx /= len; vy /= len;
+      }
+      if (dist > 0.85) {
+        const sp = e.speed * dt;
+        const nx = e.x + vx * sp, ny = e.y + vy * sp;
+        if (!isBlockedForActor(nx, e.y, currentStage.map, 0.3)) e.x = nx;
+        else if (selectedMode === 'APPEND') e.flankDir *= -1;
+        if (!isBlockedForActor(e.x, ny, currentStage.map, 0.3)) e.y = ny;
+        else if (selectedMode === 'APPEND') e.flankDir *= -1;
+      }
+      const attackRange = selectedMode === 'APPEND' ? Math.max(0.95, aiLearn.preferredRange * 0.55) : 0.85;
+      const nearbyCount = aliveEnemies.filter(o => o.alive && Math.hypot(o.x - player.x, o.y - player.y) < 2.2).length;
+      const syncBonus = (selectedMode === 'APPEND' && nearbyCount >= 2) ? (1 - aiLearn.burstSync * 0.22) : 1.0;
+      if (dist <= attackRange && e.cooldown <= 0) {
+        const dmg = Math.round(activePreset.dmg * (currentStage.scaling?.dmgMult || 1));
+        player.hp -= dmg; sessionStats.damages++;
+        damageFlash = 0.28; e.cooldown = activePreset.cooldown * syncBonus;
+        sfx.hurt(); updateHUD();
+        if (player.hp <= 0) { player.hp = 0; updateHUD(); endGame(false); return; }
+      }
+    }
+  }
+}
+
+function drawPickup(p, cx, top, sz) {
+  const isAmmo = p.type === 'ammo', left = cx - sz / 2, h = sz * 0.75;
+  ctx.fillStyle = isAmmo ? '#4d4a1f' : '#f4f4f5'; ctx.fillRect(left, top, sz, h);
+  ctx.strokeStyle = isAmmo ? '#facc15' : '#22c55e'; ctx.lineWidth = Math.max(1, sz * 0.06); ctx.strokeRect(left, top, sz, h);
+  if (isAmmo) {
+    ctx.fillStyle = '#facc15';
+    for (let i = -1; i <= 1; i++) {
+      const bx = cx + i * sz * 0.26, bw = sz * 0.15;
+      ctx.fillRect(bx - bw / 2, top + h * 0.38, bw, h * 0.45);
+      ctx.beginPath(); ctx.arc(bx, top + h * 0.38, bw / 2, Math.PI, 0); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx - sz * 0.09, top + h * 0.15, sz * 0.18, h * 0.7);
+    ctx.fillRect(cx - sz * 0.26, top + h * 0.5 - sz * 0.09, sz * 0.52, sz * 0.18);
+  }
+  const fs = Math.max(11, Math.min(18, sz * 0.28));
+  const label = isAmmo ? `弾薬 +${p.amount}` : `回復 +${p.amount}`;
+  ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText(label, cx, top - 4);
+  ctx.fillStyle = isAmmo ? '#fde047' : '#4ade80'; ctx.fillText(label, cx, top - 4);
+}
+
+function render() {
+  const horizon = H / 2 + Math.floor(player.z * 210);
+  const ceilGrad = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+  ceilGrad.addColorStop(0, '#0d0d12'); ceilGrad.addColorStop(1, '#22222c');
+  ctx.fillStyle = ceilGrad; ctx.fillRect(0, 0, W, Math.max(0, horizon));
+
+  const floorGrad = ctx.createLinearGradient(0, Math.max(0, horizon), 0, H);
+  floorGrad.addColorStop(0, '#1e1c1a'); floorGrad.addColorStop(1, '#3a342e');
+  ctx.fillStyle = floorGrad; ctx.fillRect(0, Math.max(0, horizon), W, H);
+
+  const FOV = Math.PI / 3, zBuffer = new Array(W);
+  for (let x = 0; x < W; x++) {
+    const rayAngle = player.dir - FOV / 2 + (x / W) * FOV;
+    const rdx = Math.cos(rayAngle), rdy = Math.sin(rayAngle);
+    let mapX = Math.floor(player.x), mapY = Math.floor(player.y);
+    const ddx = Math.abs(1 / (rdx || 1e-6)), ddy = Math.abs(1 / (rdy || 1e-6));
+    let stepX, sdx, stepY, sdy;
+    if (rdx < 0) { stepX = -1; sdx = (player.x - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - player.x) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (player.y - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - player.y) * ddy; }
+    let hit = 0, side = 0, raySteps = 0;
+    while (!hit && raySteps++ < MAP_SIZE * 3) {
+      if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; } else { sdy += ddy; mapY += stepY; side = 1; }
+      hit = isWall(mapX, mapY);
+    }
+    if (!hit) { zBuffer[x] = 1e6; ctx.fillStyle = '#000'; ctx.fillRect(x, 0, 1, H); continue; }
+    const rawDist = side === 0 ? sdx - ddx : sdy - ddy;
+    const perpDist = Math.max(0.05, rawDist * Math.cos(rayAngle - player.dir));
+    zBuffer[x] = perpDist;
+    const wallH = Math.min(H * 2, H / perpDist);
+    let wallX = side === 0 ? player.y + rawDist * rdy : player.x + rawDist * rdx;
+    wallX -= Math.floor(wallX);
+    const base = WALL_PALETTES[hit] || WALL_PALETTES[1];
+    const shade = (side === 1 ? 0.65 : 1.0) * Math.max(0.18, 1 - perpDist / 14);
+    const mortar = (wallX < 0.04 || wallX > 0.96 || (wallX > 0.48 && wallX < 0.52)) ? 0.55 : 1.0;
+    ctx.fillStyle = `rgb(${Math.floor(base[0]*shade*mortar)},${Math.floor(base[1]*shade*mortar)},${Math.floor(base[2]*shade*mortar)})`;
+    ctx.fillRect(x, horizon - wallH / 2, 1, wallH);
+  }
+
+  const sprites = [
+    ...pickups.filter(p => !p.taken).map(p => ({ kind: 'pickup', p, x: p.x, y: p.y, dist: Math.hypot(p.x - player.x, p.y - player.y) })),
+    ...enemies.filter(e => e.alive).map(e => ({ kind: 'enemy', e, x: e.x, y: e.y, dist: Math.hypot(e.x - player.x, e.y - player.y) })),
+  ].sort((a, b) => b.dist - a.dist);
+
+  for (const sp of sprites) {
+    let angle = Math.atan2(sp.y - player.y, sp.x - player.x) - player.dir;
+    while (angle > Math.PI) angle -= Math.PI * 2;
+    while (angle < -Math.PI) angle += Math.PI * 2;
+    if (Math.abs(angle) > FOV * 0.75) continue;
+    const sx = (0.5 + angle / FOV) * W;
+    const midX = Math.max(0, Math.min(W - 1, Math.floor(sx)));
+    if (sp.dist >= zBuffer[midX]) continue;
+    if (sp.kind === 'pickup') {
+      const sz = Math.max(10, Math.min(90, (H / sp.dist) * 0.3));
+      drawPickup(sp.p, sx, horizon + sz * 0.6, sz);
+    } else {
+      const e = sp.e, size = Math.min(H * 1.2, (H / sp.dist) * e.size), sy = horizon - size * 0.4;
+      const shade = Math.max(0.25, 1 - sp.dist / 12);
+      ctx.fillStyle = e.hitFlash > 0 ? '#fff' : `rgb(${Math.floor(200*shade)},${Math.floor(45*shade)},${Math.floor(45*shade)})`;
+      ctx.fillRect(sx - size * 0.35, sy, size * 0.7, size * 0.85);
+      ctx.fillStyle = '#ffea00';
+      ctx.fillRect(sx - size * 0.2, sy + size * 0.2, size * 0.12, size * 0.12);
+      ctx.fillRect(sx + size * 0.08, sy + size * 0.2, size * 0.12, size * 0.12);
+      const bw = size * 0.6;
+      ctx.fillStyle = '#300'; ctx.fillRect(sx - bw / 2, sy - size * 0.2, bw, 5);
+      ctx.fillStyle = '#ff3b3b'; ctx.fillRect(sx - bw / 2, sy - size * 0.2, bw * (e.hp / e.maxHp), 5);
+    }
+  }
+
+  const bobX = Math.cos(bobPhase * 0.5) * 6, bobY = Math.abs(Math.sin(bobPhase * 0.5)) * 6;
+  const recoil = shootTimer > 0.1 ? 22 : 0;
+  const gx = W / 2 + bobX, gy = H - 108 + bobY + recoil;
+  if (shootTimer > 0.14) {
+    ctx.fillStyle = 'rgba(255, 220, 80, 0.9)'; ctx.beginPath(); ctx.arc(gx, gy - 10, 40, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#333'; ctx.fillRect(gx - 22, gy, 44, 120);
+  ctx.fillStyle = '#666'; ctx.fillRect(gx - 12, gy - 16, 24, 55);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 10, H / 2); ctx.lineTo(W / 2 + 10, H / 2);
+  ctx.moveTo(W / 2, H / 2 - 10); ctx.lineTo(W / 2, H / 2 + 10);
+  ctx.stroke();
+
+  const mm = settings.minimapSize, cell = mm / MAP_SIZE;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(12, 12, mm, mm);
+  for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) {
+    if (currentStage.map[y][x]) {
+      ctx.fillStyle = currentStage.map[y][x] === 1 ? '#883' : currentStage.map[y][x] === 2 ? '#667' : currentStage.map[y][x] === 3 ? '#474' : '#646';
+      ctx.fillRect(12 + x * cell, 12 + y * cell, cell, cell);
+    }
+  }
+  for (const p of pickups) if (!p.taken) {
+    const px = 12 + p.x * cell, py = 12 + p.y * cell;
+    if (p.type === 'ammo') { ctx.fillStyle = '#facc15'; ctx.fillRect(px - 2.5, py - 2.5, 5, 5); }
+    else { ctx.fillStyle = '#4ade80'; ctx.fillRect(px - 1.5, py - 4.5, 3, 9); ctx.fillRect(px - 4.5, py - 1.5, 9, 3); }
+  }
+  for (const e of enemies) if (e.alive) { ctx.fillStyle = '#ff3333'; ctx.fillRect(12 + e.x * cell - 2, 12 + e.y * cell - 2, 4, 4); }
+  const k = mm / 128;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(12, 12, mm, mm); ctx.clip();
+  ctx.translate(12 + player.x * cell, 12 + player.y * cell); ctx.rotate(player.dir);
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 30 * k, -FOV / 2, FOV / 2); ctx.closePath(); ctx.fill();
+  ctx.scale(k, k);
+  ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -6.5); ctx.lineTo(-2.5, 0); ctx.lineTo(-6, 6.5); ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = '#000'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.restore();
+
+  if (isWaitingForPointerLock()) {
+    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
+    ctx.strokeText('画面をクリックするとマウス操作を開始', W / 2, H / 2 + 50);
+    ctx.fillText('画面をクリックするとマウス操作を開始', W / 2, H / 2 + 50);
+  }
+  if (damageFlash > 0) { ctx.fillStyle = `rgba(255,0,0,${damageFlash * 0.9})`; ctx.fillRect(0, 0, W, H); }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+  lastTime = now;
+  if (mode === 'playing') {
+    if (!isWaitingForPointerLock()) update(dt);
+    render();
+  }
+  requestAnimationFrame(loop);
+}
+
+// ========== 入力処理 ==========
+window.addEventListener('keydown', e => {
+  if (listeningAction) {
+    e.preventDefault();
+    if (e.code !== 'Escape') {
+      keybinds[listeningAction] = e.code;
+      saveKeybinds();
+      renderControlsHelp();
+      showSettingsMsg(`${KEYBIND_LABELS[listeningAction]} を ${formatKeyCode(e.code)} に変更しました`);
+      trackAchievement('keybind_change');
+    } else {
+      showSettingsMsg('キー変更をキャンセルしました');
+    }
+    listeningAction = null;
+    renderKeybindsUI();
+    return;
+  }
+  if (isAchievementsOpen()) {
+    if (e.code === 'Escape') closeAchievements();
+    return;
+  }
+  if (isSettingsOpen()) {
+    if (e.code === 'Escape') closeSettings();
+    return;
+  }
+  if (isEditorOpen()) {
+    if (e.code === 'Escape') closeEditor();
+    return;
+  }
+  if (isMyMapsOpen()) {
+    if (e.code === 'Escape') closeMyMaps();
+    return;
+  }
+  if (isWaitingForPointerLock()) {
+    keys = {};
+    return;
+  }
+  if (e.repeat && mode !== 'playing') return;
+  if (e.repeat && (e.code === keybinds.fire || ['Enter', 'NumpadEnter', 'Space'].includes(e.code))) { e.preventDefault(); return; }
+  if (e.code === keybinds.mute) { muted = !muted; return; }
+  if (mode === 'title') {
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (currentCustomMap) startCustomMap(currentCustomMap); else startStage(currentStageNum); }
+    return;
+  }
+  if (mode === 'paused' || mode === 'clear' || mode === 'gameover') {
+    if (e.code === 'ArrowRight' || e.code === keybinds.right || e.code === 'ArrowDown' || e.code === keybinds.backward) {
+      modalFocusIdx = (modalFocusIdx + 1) % modalBtns.length; sfx.move(); updateModalFocus();
+    } else if (e.code === 'ArrowLeft' || e.code === keybinds.left || e.code === 'ArrowUp' || e.code === keybinds.forward) {
+      modalFocusIdx = (modalFocusIdx + modalBtns.length - 1) % modalBtns.length; sfx.move(); updateModalFocus();
+    } else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); modalBtns[modalFocusIdx]?.fn(); }
+    else if (mode === 'paused' && (e.code === keybinds.pause || e.code === 'Escape')) modalBtns[0]?.fn();
+    return;
+  }
+  keys[e.code] = true;
+  if (e.code === keybinds.fire || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); shoot(); }
+  else if ((e.code === keybinds.jump || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && player.z === 0) { player.vz = 1.65; sfx.jump(); }
+  else if (e.code === keybinds.pause || e.code === 'Escape') pauseGame();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { keys = {}; listeningAction = null; renderKeybindsUI(); });
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  if (currentCustomMap) startCustomMap(currentCustomMap);
+  else startStage(currentStageNum);
+});
+
+// タッチコントロール
+document.querySelectorAll('#touch-controls [data-key]').forEach(btn => {
+  const code = btn.dataset.key;
+  const press = e => {
+    e.preventDefault(); keys[code] = true;
+    if (code === 'KeyJ' && mode === 'playing' && !isWaitingForPointerLock() && player.z === 0) { player.vz = 1.65; sfx.jump(); }
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+  };
+  const release = e => { e.preventDefault(); keys[code] = false; };
+  btn.addEventListener('pointerdown', press);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => btn.addEventListener(ev, release));
+});
+const touchFire = document.getElementById('touch-fire');
+touchFire.addEventListener('pointerdown', e => { e.preventDefault(); if (mode !== 'playing' || isWaitingForPointerLock()) return; keys['TouchFire'] = true; shoot(); try { touchFire.setPointerCapture(e.pointerId); } catch (_) {} });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => touchFire.addEventListener(ev, e => { e.preventDefault(); keys['TouchFire'] = false; }));
+
+let lookPointer = null, lookX = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' && mode === 'playing' && !isWaitingForPointerLock()) { lookPointer = e.pointerId; lookX = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} }
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId === lookPointer && mode === 'playing' && !isWaitingForPointerLock()) { const dx = e.clientX - lookX; lookX = e.clientX; player.dir += dx * 0.006 * settings.swipeSens; }
+});
+function stopLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
+canvas.addEventListener('pointerup', stopLook);
+canvas.addEventListener('pointercancel', stopLook);
+
+canvas.addEventListener('pointerdown', e => {
+  if (!settings.mouseOn || mode !== 'playing' || e.pointerType !== 'mouse' || e.button !== 0) return;
+  e.preventDefault();
+  if (document.pointerLockElement !== canvas) {
+    keys = {};
+    try { canvas.requestPointerLock()?.catch(() => {}); } catch (_) {}
+    return;
+  }
+  keys['MouseFire'] = true; shoot();
+});
+window.addEventListener('mouseup', e => { if (e.button === 0) keys['MouseFire'] = false; });
+document.addEventListener('mousemove', e => { if (settings.mouseOn && mode === 'playing' && document.pointerLockElement === canvas) player.dir += e.movementX * 0.0025 * settings.mouseSens; });
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement === canvas) { lastTime = performance.now(); }
+  else if (mode === 'playing') { pauseGame(); }
+});
+
+// ========== 設定画面＆データ移行 ==========
+const settingsOverlay = document.getElementById('settings-overlay');
+function isSettingsOpen() { return !settingsOverlay.classList.contains('hidden'); }
+function showSettingsMsg(t) { document.getElementById('settings-msg').textContent = t; }
+function renderKeybindsUI() {
+  const grid = document.getElementById('keybind-grid');
+  grid.innerHTML = '';
+  for (const [action, label] of Object.entries(KEYBIND_LABELS)) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'keybind-btn' + (listeningAction === action ? ' listening' : '');
+    btn.innerHTML = `<span>${label}</span><strong>${listeningAction === action ? 'PRESS KEY...' : formatKeyCode(keybinds[action])}</strong>`;
+    btn.addEventListener('click', () => {
+      listeningAction = action;
+      showSettingsMsg(`${label} の新しいキーを押してください（Escで中止）`);
+      renderKeybindsUI();
+    });
+    grid.appendChild(btn);
+  }
+}
+function syncSettingsUI() {
+  document.querySelectorAll('[data-setting]').forEach(input => {
+    const key = input.dataset.setting;
+    input.value = settings[key];
+    input.nextElementSibling.textContent = key === 'mouseOn' ? '' : key === 'minimapSize' ? `${settings[key]}px` : `×${settings[key].toFixed(1)}`;
+  });
+  renderKeybindsUI();
+}
+function openSettings() {
+  if (mode === 'playing') pauseGame();
+  keys = {}; listeningAction = null; showSettingsMsg(''); syncSettingsUI();
+  settingsOverlay.classList.remove('hidden'); document.activeElement?.blur();
+}
+function closeSettings() {
+  listeningAction = null; settingsOverlay.classList.add('hidden'); document.activeElement?.blur();
+  if (mode === 'paused') render();
+}
+document.querySelectorAll('[data-setting]').forEach(input => {
+  input.addEventListener('input', () => {
+    settings = sanitizeSettings({ ...settings, [input.dataset.setting]: input.value });
+    saveSettings(); syncSettingsUI();
+    trackAchievement('settings_change');
+  });
+});
+document.getElementById('keybind-reset-btn').addEventListener('click', () => {
+  keybinds = { ...DEFAULT_KEYBINDS }; saveKeybinds(); listeningAction = null;
+  renderControlsHelp(); renderKeybindsUI(); showSettingsMsg('キー設定を初期値に戻しました');
+});
+document.getElementById('hud-settings-btn').addEventListener('click', openSettings);
+document.getElementById('title-settings-btn').addEventListener('click', openSettings);
+document.getElementById('settings-close-btn').addEventListener('click', closeSettings);
+document.getElementById('settings-default-btn').addEventListener('click', () => { settings = sanitizeSettings({}); saveSettings(); syncSettingsUI(); });
+
+document.getElementById('export-all-btn').addEventListener('click', () => {
+  const payload = { app: 'MINI_DOOM_PRO', type: 'full', version: 4, exportedAt: new Date().toISOString(), progress, aiLearning: aiLearn, settings, keybinds, customMaps };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = `mini_doom_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showSettingsMsg('すべてのデータを書き出しました');
+  trackAchievement('export_data');
+});
+const importAllInput = document.getElementById('import-all-file');
+document.getElementById('import-all-btn').addEventListener('click', () => { importAllInput.value = ''; importAllInput.click(); });
+importAllInput.addEventListener('change', () => {
+  const file = importAllInput.files?.[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(String(reader.result));
+      if (d.app !== 'MINI_DOOM_PRO' || d.type !== 'full') throw new Error('not a backup');
+      const p = sanitizeProgress(d.progress), t = sanitizeAILearning(d.aiLearning || d.tactics), st = sanitizeSettings(d.settings), kb = sanitizeKeybinds(d.keybinds);
+      if (!confirm('現在の進行状況・クリア記録・AI学習データ・設定・キーを、このファイルの内容で上書きしますか？')) return;
+      progress = p; aiLearn = t; settings = st; keybinds = kb;
+      if (Array.isArray(d.customMaps)) { customMaps = d.customMaps.map(sanitizeCustomMap).filter(Boolean); saveCustomMaps(); }
+      saveProgress(progress); saveAILearning(aiLearn); saveSettings(); saveKeybinds();
+      renderControlsHelp(); openTitle(); syncSettingsUI(); showSettingsMsg('読み込みました');
+      trackAchievement('import_data');
+    } catch (_) { showSettingsMsg('読み込み失敗：まとめて書き出したJSONを選んでください'); }
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+// ========== 実績画面 ==========
+const achOverlay = document.getElementById('achievements-overlay');
+let achCategory = 'ALL';
+function isAchievementsOpen() { return !achOverlay.classList.contains('hidden'); }
+function renderAchievements() {
+  const unlockedCount = ACHIEVEMENTS.filter(a => a.check()).length;
+  const totalCount = ACHIEVEMENTS.length;
+  document.getElementById('ach-count-text').textContent = `${unlockedCount} / ${totalCount}`;
+  document.getElementById('ach-bar-fill').style.width = `${Math.round((unlockedCount / totalCount) * 100)}%`;
+
+  const list = document.getElementById('ach-list');
+  list.innerHTML = '';
+  ACHIEVEMENTS.filter(a => achCategory === 'ALL' || a.cat === achCategory).forEach(a => {
+    const done = a.check();
+    const card = document.createElement('div');
+    card.className = 'ach-card' + (done ? ' unlocked' : '');
+    card.innerHTML =
+      `<div class="ach-medal">${a.icon}</div>` +
+      `<div class="ach-info"><div class="ach-title">${escapeHtml(a.title)}</div><div class="ach-desc">${escapeHtml(a.desc)}</div></div>` +
+      `<div class="ach-stamp">${done ? '達成済' : '未達成'}</div>`;
+    list.appendChild(card);
+  });
+}
+function openAchievements() {
+  if (mode === 'playing') pauseGame();
+  keys = {};
+  renderAchievements();
+  achOverlay.classList.remove('hidden');
+  document.activeElement?.blur();
+  trackAchievement('view_achievements');
+}
+function closeAchievements() {
+  achOverlay.classList.add('hidden');
+  document.activeElement?.blur();
+  if (mode === 'paused') render();
+}
+document.getElementById('ach-open-btn').addEventListener('click', openAchievements);
+document.getElementById('ach-close-btn').addEventListener('click', closeAchievements);
+document.querySelectorAll('#ach-tabs .ach-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    achCategory = tab.dataset.cat;
+    document.querySelectorAll('#ach-tabs .ach-tab').forEach(t => t.classList.toggle('active', t === tab));
+    renderAchievements();
+    sfx.move();
+  });
+});
+
+// ========== マップエディタ ==========
+const editorOverlay = document.getElementById('editor-overlay');
+const editorCanvas = document.getElementById('editor-canvas');
+const ectx = editorCanvas.getContext('2d');
+const EDITOR_CELL = 30;
+let editorTool = 'wall';
+let editorMap = null;
+let editorSpawn = { x: 1.5, y: 1.5 };
+let editorEnemies = [];
+let editorPickups = [];
+let editorMapId = null;
+
+function isEditorOpen() { return !editorOverlay.classList.contains('hidden'); }
+function showEditorMsg(t) { document.getElementById('editor-msg').textContent = t; }
+
+function initEditorMap() {
+  editorMap = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+  for (let i = 0; i < MAP_SIZE; i++) {
+    editorMap[0][i] = editorMap[MAP_SIZE-1][i] = 1;
+    editorMap[i][0] = editorMap[i][MAP_SIZE-1] = 1;
+  }
+  editorSpawn = { x: 1.5, y: 1.5 };
+  editorEnemies = [];
+  editorPickups = [];
+  editorMapId = null;
+  document.getElementById('editor-map-name').value = '';
+}
+
+function renderEditor() {
+  ectx.fillStyle = '#111'; ectx.fillRect(0, 0, editorCanvas.width, editorCanvas.height);
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) {
+      const px = x * EDITOR_CELL, py = y * EDITOR_CELL;
+      const v = editorMap[y][x];
+      if (v > 0) {
+        const colors = { 1: '#883', 2: '#667', 3: '#474', 4: '#646' };
+        ectx.fillStyle = colors[v] || '#883';
+        ectx.fillRect(px, py, EDITOR_CELL, EDITOR_CELL);
+      } else {
+        ectx.fillStyle = (x + y) % 2 === 0 ? '#1a1a1a' : '#222';
+        ectx.fillRect(px, py, EDITOR_CELL, EDITOR_CELL);
+      }
+      ectx.strokeStyle = '#333'; ectx.lineWidth = 1;
+      ectx.strokeRect(px, py, EDITOR_CELL, EDITOR_CELL);
+    }
+  }
+  ectx.fillStyle = '#0f0';
+  ectx.beginPath();
+  ectx.arc(editorSpawn.x * EDITOR_CELL, editorSpawn.y * EDITOR_CELL, 8, 0, Math.PI * 2);
+  ectx.fill();
+  ectx.fillStyle = '#000'; ectx.font = 'bold 10px sans-serif'; ectx.textAlign = 'center'; ectx.textBaseline = 'middle';
+  ectx.fillText('P', editorSpawn.x * EDITOR_CELL, editorSpawn.y * EDITOR_CELL);
+  ectx.fillStyle = '#f33';
+  for (const e of editorEnemies) {
+    ectx.beginPath();
+    ectx.arc(e.x * EDITOR_CELL, e.y * EDITOR_CELL, 6, 0, Math.PI * 2);
+    ectx.fill();
+  }
+  for (const p of editorPickups) {
+    ectx.fillStyle = p.type === 'ammo' ? '#ff0' : '#0f0';
+    ectx.fillRect(p.x * EDITOR_CELL - 4, p.y * EDITOR_CELL - 4, 8, 8);
+  }
+}
+
+function editorCanvasClick(e) {
+  const rect = editorCanvas.getBoundingClientRect();
+  const scaleX = editorCanvas.width / rect.width;
+  const scaleY = editorCanvas.height / rect.height;
+  const cx = Math.floor((e.clientX - rect.left) * scaleX / EDITOR_CELL);
+  const cy = Math.floor((e.clientY - rect.top) * scaleY / EDITOR_CELL);
+  if (cx < 0 || cx >= MAP_SIZE || cy < 0 || cy >= MAP_SIZE) return;
+  const fx = cx + 0.5, fy = cy + 0.5;
+
+  if (editorTool === 'wall') {
+    if (cx === 0 || cx === MAP_SIZE-1 || cy === 0 || cy === MAP_SIZE-1) return;
+    editorMap[cy][cx] = (editorMap[cy][cx] % 4) + 1;
+  } else if (editorTool === 'erase') {
+    if (cx === 0 || cx === MAP_SIZE-1 || cy === 0 || cy === MAP_SIZE-1) return;
+    editorMap[cy][cx] = 0;
+  } else if (editorTool === 'spawn') {
+    if (editorMap[cy][cx] !== 0) { showEditorMsg('その場所には置けません'); return; }
+    editorSpawn = { x: fx, y: fy };
+  } else if (editorTool === 'enemy') {
+    if (editorMap[cy][cx] !== 0) { showEditorMsg('その場所には置けません'); return; }
+    if (editorEnemies.length >= 30) { showEditorMsg('敵は30体までです'); return; }
+    editorEnemies.push({ x: fx, y: fy, hp: 3, maxHp: 3, speed: 1.2, size: 0.7, flankDir: 1 });
+  } else if (editorTool === 'ammo') {
+    if (editorMap[cy][cx] !== 0) { showEditorMsg('その場所には置けません'); return; }
+    editorPickups.push({ x: fx, y: fy, type: 'ammo', amount: 12, taken: false });
+  } else if (editorTool === 'med') {
+    if (editorMap[cy][cx] !== 0) { showEditorMsg('その場所には置けません'); return; }
+    editorPickups.push({ x: fx, y: fy, type: 'med', amount: 30, taken: false });
+  }
+  renderEditor();
+}
+editorCanvas.addEventListener('click', editorCanvasClick);
+
+document.querySelectorAll('.editor-tool-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.editor-tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    editorTool = btn.dataset.tool;
+    if (editorTool === 'clear') {
+      initEditorMap();
+      showEditorMsg('マップをクリアしました');
+    }
+  });
+});
+
+function openEditor() {
+  if (mode === 'playing') pauseGame();
+  keys = {};
+  if (!editorMap) initEditorMap();
+  renderEditor();
+  editorOverlay.classList.remove('hidden');
+  document.activeElement?.blur();
+  trackAchievement('open_editor');
+}
+function closeEditor() {
+  editorOverlay.classList.add('hidden');
+  document.activeElement?.blur();
+  if (mode === 'paused') render();
+  openTitle();
+}
+document.getElementById('open-editor-btn').addEventListener('click', openEditor);
+document.getElementById('editor-close-btn').addEventListener('click', closeEditor);
+
+document.getElementById('editor-save-btn').addEventListener('click', () => {
+  const name = document.getElementById('editor-map-name').value.trim() || `MAP_${Date.now()}`;
+  if (isBlockedForActor(editorSpawn.x, editorSpawn.y, editorMap, 0.3)) {
+    showEditorMsg('プレイヤー開始位置が壁に埋まっています'); return;
+  }
+  const mapData = sanitizeCustomMap({
+    id: editorMapId || `custom_${Date.now()}`,
+    name, map: editorMap, playerSpawn: editorSpawn,
+    enemies: editorEnemies, pickups: editorPickups, ammo: 50,
+    createdAt: Date.now(),
+  });
+  if (!mapData) { showEditorMsg('マップの保存に失敗しました'); return; }
+  const existingIdx = customMaps.findIndex(m => m.id === mapData.id);
+  if (existingIdx >= 0) customMaps[existingIdx] = mapData;
+  else customMaps.push(mapData);
+  editorMapId = mapData.id;
+  saveCustomMaps();
+  showEditorMsg(`「${name}」を保存しました`);
+  sfx.pickup();
+});
+
+document.getElementById('editor-load-btn').addEventListener('click', () => {
+  if (customMaps.length === 0) { showEditorMsg('保存されたマップがありません'); return; }
+  const names = customMaps.map((m, i) => `${i}: ${m.name}`).join('\n');
+  const idx = parseInt(prompt(`読み込むマップ番号:\n${names}`), 10);
+  if (isNaN(idx) || idx < 0 || idx >= customMaps.length) return;
+  const m = customMaps[idx];
+  editorMap = m.map.map(row => [...row]);
+  editorSpawn = { ...m.playerSpawn };
+  editorEnemies = m.enemies.map(e => ({ ...e }));
+  editorPickups = m.pickups.map(p => ({ ...p }));
+  editorMapId = m.id;
+  document.getElementById('editor-map-name').value = m.name;
+  renderEditor();
+  showEditorMsg(`「${m.name}」を読み込みました`);
+});
+
+document.getElementById('editor-export-btn').addEventListener('click', () => {
+  const name = document.getElementById('editor-map-name').value.trim() || 'MY_MAP';
+  const payload = {
+    app: 'MINI_DOOM_PRO', type: 'custom_map', version: 1,
+    exportedAt: new Date().toISOString(),
+    map: { name, map: editorMap, playerSpawn: editorSpawn, enemies: editorEnemies, pickups: editorPickups, ammo: 50 },
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `doom8_map_${name.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  showEditorMsg('共有用JSONを書き出しました');
+  const existing = customMaps.find(m => m.name === name);
+  if (existing) { existing.exported = true; saveCustomMaps(); }
+  trackAchievement('custom_export');
+  sfx.pickup();
+});
+
+const editorImportInput = document.getElementById('editor-import-file');
+document.getElementById('editor-import-btn').addEventListener('click', () => { editorImportInput.value = ''; editorImportInput.click(); });
+editorImportInput.addEventListener('change', e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result));
+      if (parsed.type !== 'custom_map') throw new Error('not a map');
+      const m = sanitizeCustomMap({ ...parsed.map, id: `imported_${Date.now()}`, imported: true });
+      if (!m) throw new Error('invalid');
+      editorMap = m.map.map(row => [...row]);
+      editorSpawn = { ...m.playerSpawn };
+      editorEnemies = m.enemies.map(e => ({ ...e }));
+      editorPickups = m.pickups.map(p => ({ ...p }));
+      editorMapId = null;
+      document.getElementById('editor-map-name').value = m.name;
+      renderEditor();
+      showEditorMsg(`「${m.name}」をインポートしました。保存してマイマップに追加できます`);
+      sfx.pickup();
+    } catch (_) { showEditorMsg('読み込み失敗：正しいマップJSONではありません'); sfx.hurt(); }
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+document.getElementById('editor-play-btn').addEventListener('click', () => {
+  const name = document.getElementById('editor-map-name').value.trim() || 'UNTITLED';
+  const mapData = sanitizeCustomMap({
+    id: editorMapId || `custom_${Date.now()}`,
+    name, map: editorMap, playerSpawn: editorSpawn,
+    enemies: editorEnemies, pickups: editorPickups, ammo: 50,
+  });
+  if (!mapData) { showEditorMsg('マップが無効です'); return; }
+  if (isBlockedForActor(mapData.playerSpawn.x, mapData.playerSpawn.y, mapData.map, 0.3)) {
+    showEditorMsg('プレイヤー開始位置が壁に埋まっています'); return;
+  }
+  editorOverlay.classList.add('hidden');
+  trackAchievement('play_custom');
+  startCustomMap(mapData);
+});
+
+// ========== マイマップ一覧 ==========
+const mymapsOverlay = document.getElementById('mymaps-overlay');
+function isMyMapsOpen() { return !mymapsOverlay.classList.contains('hidden'); }
+function renderMyMaps() {
+  const list = document.getElementById('mymaps-list');
+  list.innerHTML = '';
+  if (customMaps.length === 0) {
+    list.innerHTML = '<p style="color:#aaa;grid-column:1/-1;text-align:center;">保存されたマップがありません。マップエディタで作成してください。</p>';
+    return;
+  }
+  customMaps.forEach((m) => {
+    const card = document.createElement('div');
+    card.className = 'ach-card';
+    const clears = progress.customClears[m.id] || { clear: 0, perfect: 0 };
+    card.innerHTML =
+      `<div class="ach-medal">🗺</div>` +
+      `<div class="ach-info">` +
+      `<div class="ach-title">${escapeHtml(m.name)}</div>` +
+      `<div class="ach-desc">敵${m.enemies.length}体 / アイテム${m.pickups.length}個 | CLEAR:${clears.clear} PERFECT:${clears.perfect}</div>` +
+      `</div>`;
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+    const playBtn = document.createElement('button');
+    playBtn.className = 'append-tool-btn'; playBtn.textContent = '▶ プレイ';
+    playBtn.addEventListener('click', () => { mymapsOverlay.classList.add('hidden'); trackAchievement('play_custom'); startCustomMap(m); });
+    const editBtn = document.createElement('button');
+    editBtn.className = 'append-tool-btn'; editBtn.textContent = '✏ 編集';
+    editBtn.addEventListener('click', () => {
+      mymapsOverlay.classList.add('hidden');
+      editorMap = m.map.map(row => [...row]);
+      editorSpawn = { ...m.playerSpawn };
+      editorEnemies = m.enemies.map(e => ({ ...e }));
+      editorPickups = m.pickups.map(p => ({ ...p }));
+      editorMapId = m.id;
+      document.getElementById('editor-map-name').value = m.name;
+      openEditor(); renderEditor();
+    });
+    const delBtn = document.createElement('button');
+    delBtn.className = 'append-tool-btn'; delBtn.textContent = '🗑 削除';
+    delBtn.style.borderColor = '#f87171'; delBtn.style.color = '#fca5a5';
+    delBtn.addEventListener('click', () => {
+      if (!confirm(`「${m.name}」を削除しますか？`)) return;
+      customMaps = customMaps.filter(x => x.id !== m.id);
+      saveCustomMaps(); renderMyMaps();
+    });
+    btnRow.appendChild(playBtn); btnRow.appendChild(editBtn); btnRow.appendChild(delBtn);
+    card.appendChild(btnRow);
+    list.appendChild(card);
+  });
+}
+function openMyMaps() { renderMyMaps(); mymapsOverlay.classList.remove('hidden'); }
+function closeMyMaps() { mymapsOverlay.classList.add('hidden'); }
+document.getElementById('my-maps-btn').addEventListener('click', openMyMaps);
+document.getElementById('mymaps-close-btn').addEventListener('click', closeMyMaps);
+
+// ========== 初期化 ==========
+renderControlsHelp();
+updateAppendUI();
+openTitle();
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
