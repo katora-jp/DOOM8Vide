@@ -1099,10 +1099,10 @@ function getStageName(num) {
 function getStageScaling(num) {
   const t = (num - 1) / (TOTAL_STAGES - 1);
   return {
-    enemyCount: Math.min(20, 3 + Math.floor(num * 0.035)),
-    hpMult: 1 + t * 2.5,
-    speedMult: 1 + t * 0.8,
-    dmgMult: 1 + t * 1.5,
+    enemyCount: Math.min(15, 3 + Math.floor(num * 0.025)),
+    hpMult: 1 + t * 1.0,
+    speedMult: 1 + t * 0.5,
+    dmgMult: 1 + t * 1.0,
     ammoBonus: Math.floor(num * 0.5),
   };
 }
